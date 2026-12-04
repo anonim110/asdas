@@ -132,6 +132,7 @@ export interface Conversation {
     senderId: string;
     createdAt: string;
     readAt: string | null;
+    deletedAt?: string | null;
   } | null;
   unread: number;
   updatedAt: string;

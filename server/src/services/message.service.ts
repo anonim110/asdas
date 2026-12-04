@@ -122,19 +122,22 @@ export async function getOrCreateConversation(userId: string, otherUsername: str
 
 function shapeConversation(c: any, viewerId: string) {
   const other = c.userAId === viewerId ? c.userB : c.userA;
+  const last = c.messages?.[0];
+  const deletedAt = last?.deletedAt ?? null;
   return {
     id: c.id,
     other,
-    lastMessage: c.messages?.[0]
+    lastMessage: last
       ? {
-          id: c.messages[0].id,
-          content: c.messages[0].content,
-          imageUrl: c.messages[0].imageUrl ?? null,
-          audioUrl: c.messages[0].audioUrl ?? null,
-          videoNoteUrl: c.messages[0].videoNoteUrl ?? null,
-          senderId: c.messages[0].senderId,
-          createdAt: c.messages[0].createdAt,
-          readAt: c.messages[0].readAt,
+          id: last.id,
+          content: deletedAt ? null : last.content,
+          imageUrl: deletedAt ? null : last.imageUrl ?? null,
+          audioUrl: deletedAt ? null : last.audioUrl ?? null,
+          videoNoteUrl: deletedAt ? null : last.videoNoteUrl ?? null,
+          senderId: last.senderId,
+          createdAt: last.createdAt,
+          readAt: last.readAt,
+          deletedAt,
         }
       : null,
     unread: c._unread ?? 0,
@@ -157,7 +160,7 @@ export async function listConversations(userId: string) {
   const withUnread = await Promise.all(
     conversations.map(async (c) => {
       const unread = await prisma.message.count({
-        where: { conversationId: c.id, senderId: { not: userId }, readAt: null },
+        where: { conversationId: c.id, senderId: { not: userId }, readAt: null, deletedAt: null },
       });
       return shapeConversation({ ...c, _unread: unread }, userId);
     }),
@@ -180,7 +183,7 @@ export async function getConversation(conversationId: string, userId: string) {
     throw ApiError.notFound('Conversation not found');
   }
   const unread = await prisma.message.count({
-    where: { conversationId: c.id, senderId: { not: userId }, readAt: null },
+    where: { conversationId: c.id, senderId: { not: userId }, readAt: null, deletedAt: null },
   });
   return shapeConversation({ ...c, _unread: unread }, userId);
 }
@@ -358,7 +361,7 @@ export async function markConversationRead(conversationId: string, userId: strin
   const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
   if (!conv || (conv.userAId !== userId && conv.userBId !== userId)) return null;
   await prisma.message.updateMany({
-    where: { conversationId, senderId: { not: userId }, readAt: null },
+    where: { conversationId, senderId: { not: userId }, readAt: null, deletedAt: null },
     data: { readAt: new Date() },
   });
   return conv.userAId === userId ? conv.userBId : conv.userAId;

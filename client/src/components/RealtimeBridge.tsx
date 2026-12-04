@@ -108,6 +108,39 @@ export function RealtimeBridge() {
           queryClient.invalidateQueries({ queryKey: ['conversations'] });
         });
     };
+    const onDmUpdate = ({ conversationId, message }: { conversationId: string; message: Message }) => {
+      queryClient.setQueryData<Conversation[]>(['conversations'], (current) =>
+        current?.map((conversation) => {
+          const last = conversation.lastMessage;
+          if (conversation.id !== conversationId || !last || last.id !== message.id) {
+            return conversation;
+          }
+          return {
+            ...conversation,
+            lastMessage: {
+              ...last,
+              content: message.content,
+              imageUrl: message.imageUrl,
+              audioUrl: message.audioUrl,
+              videoNoteUrl: message.videoNoteUrl,
+              deletedAt: message.deletedAt,
+            },
+          };
+        }),
+      );
+      // A deletion can clear an unread message even outside the active chat.
+      if (message.deletedAt && message.senderId !== me?.id && !message.readAt) {
+        api
+          .get<{ conversations: Conversation[] }>('/conversations')
+          .then(({ data }) => {
+            if (cancelled) return;
+            queryClient.setQueryData(['conversations'], data.conversations);
+            setDmUnread(data.conversations.reduce((sum, conversation) => sum + conversation.unread, 0));
+          })
+          .catch(() => queryClient.invalidateQueries({ queryKey: ['conversations'] }));
+      }
+    };
+
     const onDmRead = (p: { conversationId: string; readerId: string }) => {
       queryClient.setQueryData<Conversation[]>(['conversations'], (current) =>
         current?.map((c) => {
@@ -134,6 +167,7 @@ export function RealtimeBridge() {
     socket.on('notification:new', onNotifNew);
     socket.on('dm:new', onDmNew);
     socket.on('dm:read', onDmRead);
+    socket.on('dm:update', onDmUpdate);
     socket.on('presence:update', onPresenceUpdate);
     socket.on('presence:state', onPresenceState);
     socket.on('activity:update', onActivityUpdate);
@@ -145,6 +179,7 @@ export function RealtimeBridge() {
       s?.off('notification:new', onNotifNew);
       s?.off('dm:new', onDmNew);
       s?.off('dm:read', onDmRead);
+      s?.off('dm:update', onDmUpdate);
       s?.off('presence:update', onPresenceUpdate);
       s?.off('presence:state', onPresenceState);
       s?.off('activity:update', onActivityUpdate);

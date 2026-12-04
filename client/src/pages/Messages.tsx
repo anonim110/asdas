@@ -131,7 +131,14 @@ export function Messages() {
                     <p className="truncate text-sm text-slate-500 dark:text-slate-400">
                       {c.lastMessage
                         ? `${c.lastMessage.senderId === me?.id ? t('youPrefix') : ''}${
-                            messagePreview(c.lastMessage.content) || (c.lastMessage.imageUrl ? t('photo') : '')
+                            c.lastMessage.deletedAt
+                              ? t('messageDeleted')
+                              : messagePreview(c.lastMessage.content) ||
+                                (c.lastMessage.audioUrl
+                                  ? t('voiceMessage')
+                                  : c.lastMessage.videoNoteUrl
+                                    ? t('videoMessage')
+                                    : c.lastMessage.imageUrl ? t('photo') : '')
                           }`
                         : 'No messages yet'}
                     </p>

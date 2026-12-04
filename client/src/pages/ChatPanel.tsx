@@ -91,15 +91,8 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
         ...existing,
         lastMessage: {
           id: message.id,
-          content:
-            messagePreview(message.content) ||
-            (message.audioUrl
-              ? '🎤 Voice message'
-              : message.videoNoteUrl
-                ? '⭕ Video message'
-                : message.imageUrl
-                  ? '📷 Photo'
-                  : ''),
+          content: message.content,
+          deletedAt: message.deletedAt,
           imageUrl: message.imageUrl,
           audioUrl: message.audioUrl,
           videoNoteUrl: message.videoNoteUrl,
@@ -179,24 +172,6 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
     const onUpdate = (p: { conversationId: string; message: Message }) => {
       if (p.conversationId !== conversation.id) return;
       setMessages((prev) => prev.map((m) => (m.id === p.message.id ? p.message : m)));
-      // Keep the sidebar preview in sync when the conversation's latest
-      // message was edited or deleted.
-      queryClient.setQueryData<Conversation[]>(['conversations'], (current) =>
-        current?.map((c) =>
-          c.id === conversation.id && c.lastMessage?.id === p.message.id
-            ? {
-                ...c,
-                lastMessage: {
-                  ...c.lastMessage,
-                  content: p.message.deletedAt ? 'Message deleted' : p.message.content,
-                  imageUrl: p.message.imageUrl,
-                  audioUrl: p.message.audioUrl,
-                  videoNoteUrl: p.message.videoNoteUrl,
-                },
-              }
-            : c,
-        ),
-      );
     };
 
     socket.on('dm:new', onNew);
