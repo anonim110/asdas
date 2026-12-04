@@ -30,17 +30,19 @@ if (cloudinaryValues.some(Boolean) && !cloudinaryValues.every(Boolean)) {
   );
 }
 
-function required(name: string, fallback?: string): string {
-  const value = process.env[name] ?? fallback;
-  if (value === undefined) {
-    throw new Error(`Missing required environment variable: ${name}`);
+const isProd = process.env.NODE_ENV === 'production';
+
+function jwtSecret(name: string, devFallback: string): string {
+  const value = process.env[name];
+  if (isProd && (!value || value.trim().length < 32)) {
+    throw new Error(`${name} must contain at least 32 characters in production`);
   }
-  return value;
+  return value || devFallback;
 }
 
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
-  isProd: process.env.NODE_ENV === 'production',
+  isProd,
   // Desktop (Electron) mode: the API and the renderer share the same
   // http://localhost origin, so cookies must stay non-secure/Lax and the
   // CSP must not upgrade requests to https. Set DESKTOP=1 when launched by
@@ -52,8 +54,8 @@ export const env = {
   clientUrls,
 
   jwt: {
-    accessSecret: required('JWT_ACCESS_SECRET', 'dev-access-secret'),
-    refreshSecret: required('JWT_REFRESH_SECRET', 'dev-refresh-secret'),
+    accessSecret: jwtSecret('JWT_ACCESS_SECRET', 'dev-access-secret'),
+    refreshSecret: jwtSecret('JWT_REFRESH_SECRET', 'dev-refresh-secret'),
     accessTtl: process.env.ACCESS_TOKEN_TTL ?? '15m',
     refreshTtlDays: Number(process.env.REFRESH_TOKEN_TTL_DAYS ?? 30),
   },
