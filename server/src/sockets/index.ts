@@ -4,7 +4,7 @@ import { env } from '../config/env';
 import { prisma } from '../config/prisma';
 import { verifyAccessToken } from '../utils/jwt';
 import { setIO, userRoom } from './io';
-import { markConversationRead } from '../services/message.service';
+import { canSendTyping, markConversationRead } from '../services/message.service';
 import { addConnection, removeConnection, isOnline } from './presence';
 
 // Initialises Socket.io on top of the existing HTTP server.
@@ -54,10 +54,19 @@ export function initSockets(httpServer: HttpServer): Server {
     });
 
     // Typing indicator within a DM conversation.
-    socket.on('dm:typing', (payload?: { toUserId?: string } | null) => {
+    let lastTypingAt = 0;
+    socket.on('dm:typing', async (payload?: { toUserId?: string } | null) => {
       const toUserId = payload?.toUserId;
-      if (typeof toUserId === 'string') {
-        io.to(userRoom(toUserId)).emit('dm:typing', { fromUserId: userId });
+      if (typeof toUserId !== 'string' || !toUserId || toUserId.length > 128) return;
+      const now = Date.now();
+      if (now - lastTypingAt < 750) return;
+      lastTypingAt = now;
+      try {
+        if ((await canSendTyping(userId, toUserId)) && socket.connected) {
+          io.to(userRoom(toUserId)).emit('dm:typing', { fromUserId: userId });
+        }
+      } catch {
+        // No typing preview if access is blocked or the check is unavailable.
       }
     });
 
