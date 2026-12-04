@@ -21,9 +21,10 @@ services:
       npx prisma generate &&
       npm run build
 
+    # Refuse changes Prisma flags as data loss. Review those changes separately.
     startCommand: >-
       sed -i 's/provider = "sqlite"/provider = "postgresql"/' prisma/schema.prisma &&
-      npx prisma db push --skip-generate --accept-data-loss &&
+      npx prisma db push --skip-generate &&
       node dist/index.js
 
     envVars:

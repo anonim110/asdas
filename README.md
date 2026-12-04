@@ -7,7 +7,7 @@ a React + TypeScript + Tailwind frontend, with Socket.io for realtime notificati
 and direct messages. All data is persisted in a real database — there are no mocks.
 
 The project runs out-of-the-box on **SQLite** (zero install) and can switch to
-**PostgreSQL** for production by changing one line (see *Database* below).
+**PostgreSQL** for production (see *Database* below).
 
 ---
 
@@ -302,14 +302,16 @@ npm run preview          # preview the production build
 ## 🗄 Database — SQLite ↔ PostgreSQL
 
 The app ships configured for **SQLite** so it runs with zero setup. To use
-**PostgreSQL** (the production target):
+**PostgreSQL** (the production target), change the datasource provider to
+`postgresql` and point `DATABASE_URL` at a new, disposable PostgreSQL database
+before testing. Run `npx prisma generate` and `npx prisma db push --skip-generate`
+from `server` to initialize that test database.
 
-1. In `server/prisma/schema.prisma`, set `provider = "postgresql"`.
-2. In `server/.env`, point `DATABASE_URL` at your Postgres instance.
-3. Run `npm run prisma:migrate` again.
-
-The data model is written to work on both engines (enums are stored as strings,
-and no engine-specific column types are used).
+The checked-in migration history is for SQLite. Do not run it against
+PostgreSQL. The Render start command stops if Prisma flags a potential data-loss
+change, rather than applying it automatically. Before changing an existing
+production schema, verify a backup and test a PostgreSQL-specific migration
+on a restored copy.
 
 ---
 
@@ -326,17 +328,16 @@ Render's filesystem is temporary, so production uploads should use Cloudinary:
 3. Redeploy the backend.
 
 `CLOUDINARY_FOLDER=murmur` is optional. After the three credentials are set,
-new post media, avatars, banners, and chat images are uploaded to Cloudinary
-automatically. Existing local files are left unchanged.
+new public media, including post attachments, avatars, and banners, use
+Cloudinary. Without Cloudinary, production stores uploads in PostgreSQL.
+New direct-message attachments are served only to conversation participants
+and use database storage even when Cloudinary is enabled. This does not change
+how already stored files are served.
 
 ---
 
 ## 📝 Notes & possible extensions
 
-- Media is stored on local disk under `server/uploads` during development.
-  For production, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
-  `CLOUDINARY_API_SECRET`; new post media, avatars, banners, and chat images
-  will then be stored permanently in Cloudinary.
 - Email delivery for password resets is intentionally stubbed (token returned in
   dev). Wire up a provider (e.g. SES/Resend) in `auth.service.ts`.
 - The ranking algorithm in `feed.service.ts` is deliberately simple
