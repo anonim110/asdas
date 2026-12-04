@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { ApiError } from '../utils/apiError';
 import { hashPassword, verifyPassword } from '../utils/password';
@@ -52,10 +53,15 @@ export interface SessionMeta {
 // A `sessionId` ties together every token rotated from the same login (the
 // "family"); on a fresh login one is generated, on rotation the parent's is
 // reused so the whole chain can be tracked and burned together.
-export async function issueTokens(userId: string, meta: SessionMeta = {}, sessionId?: string) {
+export async function issueTokens(
+  userId: string,
+  meta: SessionMeta = {},
+  sessionId?: string,
+  db: Pick<Prisma.TransactionClient, 'refreshToken'> = prisma,
+) {
   const accessToken = signAccessToken(userId);
   const refreshToken = generateRefreshToken();
-  await prisma.refreshToken.create({
+  await db.refreshToken.create({
     data: {
       tokenHash: hashToken(refreshToken),
       userId,
@@ -277,16 +283,23 @@ export async function rotateRefresh(refreshToken: string, meta?: SessionMeta) {
     throw ApiError.unauthorized('Invalid or expired session');
   }
 
-  // Rotate: soft-revoke the presented token, issue a new one in the same family.
-  await prisma.refreshToken.update({
-    where: { tokenHash },
-    data: { sessionId, revokedAt: new Date() },
+  // Claim the still-active token and issue its replacement in one transaction.
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const claimed = await tx.refreshToken.updateMany({
+      where: { tokenHash, revokedAt: null, expiresAt: { gt: now } },
+      data: { sessionId, revokedAt: now },
+    });
+    if (claimed.count !== 1) {
+      throw ApiError.unauthorized('Invalid or expired session');
+    }
+    return issueTokens(
+      stored.userId,
+      { userAgent: meta?.userAgent ?? stored.userAgent, ip: meta?.ip ?? stored.ip },
+      sessionId,
+      tx,
+    );
   });
-  return issueTokens(
-    stored.userId,
-    { userAgent: meta?.userAgent ?? stored.userAgent, ip: meta?.ip ?? stored.ip },
-    sessionId,
-  );
 }
 
 // ─────────────────────── Active sessions ───────────────────────
@@ -443,12 +456,17 @@ export async function resetPassword(identifier: string, code: string, newPasswor
   }
 
   const passwordHash = await hashPassword(newPassword);
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
-    prisma.passwordResetToken.update({ where: { tokenHash }, data: { usedAt: new Date() } }),
+  await prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const claimed = await tx.passwordResetToken.updateMany({
+      where: { tokenHash, userId: record.userId, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    });
+    if (claimed.count !== 1) throw ApiError.badRequest('Invalid or expired reset code');
+    await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
     // Invalidate all existing sessions on password change.
-    prisma.refreshToken.deleteMany({ where: { userId: record.userId } }),
-  ]);
+    await tx.refreshToken.deleteMany({ where: { userId: record.userId } });
+  });
 }
 
 export async function changePassword(userId: string, currentPassword: string | undefined, newPassword: string) {
