@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as message from '../controllers/message.controller';
+import { assertCanSendMessage } from '../services/message.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
@@ -23,6 +24,12 @@ router.get('/:id/messages', validate({ query: cursorQuerySchema }), asyncHandler
 router.post(
   '/:id/messages',
   writeLimiter,
+  asyncHandler(async (req, _res, next) => {
+    if (req.is('multipart/form-data')) {
+      await assertCanSendMessage(req.params.id, req.userId!);
+    }
+    next();
+  }),
   upload.fields([
     { name: 'image', maxCount: 1 },
     { name: 'audio', maxCount: 1 },
