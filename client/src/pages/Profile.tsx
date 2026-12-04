@@ -18,6 +18,16 @@ import type { Conversation, Post, Profile as ProfileType } from '../types';
 type Tab = 'posts' | 'replies' | 'media' | 'likes';
 const TABS: Tab[] = ['posts', 'replies', 'media', 'likes'];
 
+function webProfileLink(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Profile() {
   const { username = '' } = useParams();
   const navigate = useNavigate();
@@ -67,6 +77,7 @@ export function Profile() {
   if (isError || !profile) return <p className="p-6 text-center text-red-500">User not found.</p>;
 
   const rel = profile.relationship;
+  const webLink = webProfileLink(profile.link);
 
   async function copyProfile() {
     try {
@@ -182,14 +193,14 @@ export function Profile() {
             </span>
           )}
 
-          {profile.link && (
+          {webLink && (
             <a
-              href={profile.link}
+              href={webLink}
               target="_blank"
               rel="noopener noreferrer nofollow"
               className="flex items-center gap-1.5 font-bold text-brand hover:underline"
             >
-              <LinkIcon size={15} /> {profile.link.replace(/^https?:\/\//, '')}
+              <LinkIcon size={15} /> {webLink.replace(/^https?:\/\//, '')}
             </a>
           )}
 

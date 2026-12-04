@@ -47,7 +47,12 @@ const emptyToNull = (v: unknown) => (v === '' ? null : v);
 export const updateProfileSchema = z.object({
   displayName: z.string().min(1).max(50).optional(),
   bio: z.preprocess(emptyToNull, z.string().max(160).nullable().optional()),
-  link: z.preprocess(emptyToNull, z.string().url('Must be a valid URL').max(200).nullable().optional()),
+  link: z.preprocess(
+    emptyToNull,
+    z.string().url('Must be a valid URL').max(200)
+      .refine((url) => /^https?:\/\//i.test(url), 'Use a link that starts with https:// or http://')
+      .nullable().optional(),
+  ),
   location: z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
   gameStatus: z.preprocess(emptyToNull, z.string().max(60).nullable().optional()),
 });
