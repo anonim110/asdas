@@ -215,20 +215,24 @@ interface MessageAttachments {
   replyToId?: string;
 }
 
+export async function assertCanSendMessage(conversationId: string, senderId: string) {
+  const conv = await assertParticipant(conversationId, senderId);
+  const otherId = conv.userAId === senderId ? conv.userBId : conv.userAId;
+  await ensureNotBlocked(senderId, otherId);
+  return otherId;
+}
+
 export async function sendMessage(
   conversationId: string,
   senderId: string,
   content: string,
   attachments: MessageAttachments = {},
 ) {
-  const conv = await assertParticipant(conversationId, senderId);
+  const otherId = await assertCanSendMessage(conversationId, senderId);
   const text = content.trim();
   const { imageUrl, audioUrl, videoNoteUrl, mediaDurationMs, replyToId } = attachments;
   const hasMedia = Boolean(imageUrl || audioUrl || videoNoteUrl);
   if (!text && !hasMedia) throw ApiError.badRequest('Message cannot be empty');
-  const otherId = conv.userAId === senderId ? conv.userBId : conv.userAId;
-  await ensureNotBlocked(senderId, otherId);
-
   // A reply must target a message inside the same conversation.
   if (replyToId) {
     const target = await prisma.message.findFirst({
