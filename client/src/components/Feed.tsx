@@ -34,15 +34,13 @@ export function Feed({ queryKey, fetchPage, initialPageParam, emptyText = 'Nothi
     getNextPageParam: (last) => last.next ?? undefined,
   });
 
-  const sentinelRef = useIntersection(
-    () => {
-      if (query.hasNextPage && !query.isFetchingNextPage) query.fetchNextPage();
-    },
-    query.hasNextPage && !query.isFetchingNextPage,
-  );
+  const canLoadMore = query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError;
+  const sentinelRef = useIntersection(() => {
+    if (canLoadMore) void query.fetchNextPage();
+  }, canLoadMore);
 
   if (query.isLoading) return <PostSkeletonList />;
-  if (query.isError)
+  if (query.isError && !query.data)
     return (
       <EmptyState
         icon={AlertTriangle}
@@ -74,6 +72,14 @@ export function Feed({ queryKey, fetchPage, initialPageParam, emptyText = 'Nothi
       ))}
       <div ref={sentinelRef} />
       {query.isFetchingNextPage && <Spinner />}
+      {query.isFetchNextPageError && (
+        <div className="py-6 text-center" role="status">
+          <p className="mb-2 text-sm text-gray-500">Couldn’t load more posts.</p>
+          <button type="button" onClick={() => void query.fetchNextPage()} className="btn-outline">
+            Retry
+          </button>
+        </div>
+      )}
       {!query.hasNextPage && <p className="py-8 text-center text-sm text-gray-500">{t('caughtUp')}</p>}
     </div>
   );
