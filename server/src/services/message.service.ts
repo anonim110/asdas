@@ -215,6 +215,18 @@ interface MessageAttachments {
   replyToId?: string;
 }
 
+export async function canSendTyping(senderId: string, recipientId: string): Promise<boolean> {
+  if (senderId === recipientId) return false;
+  const [userAId, userBId] = orderPair(senderId, recipientId);
+  const conversation = await prisma.conversation.findUnique({
+    where: { userAId_userBId: { userAId, userBId } },
+    select: { id: true },
+  });
+  if (!conversation) return false;
+  await ensureNotBlocked(senderId, recipientId);
+  return true;
+}
+
 export async function assertCanSendMessage(conversationId: string, senderId: string) {
   const conv = await assertParticipant(conversationId, senderId);
   const otherId = conv.userAId === senderId ? conv.userBId : conv.userAId;
