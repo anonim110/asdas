@@ -38,16 +38,6 @@ The project runs out-of-the-box on **SQLite** (zero install) and can switch to
 - Clickable hashtags with dedicated hashtag pages
 - Trending hashtags (last 7 days)
 
-**Stories**
-- 24-hour photo/video stories with a story ring bar on the Home feed
-- Full-screen viewer: segmented progress bars, auto-advance, hold-to-pause,
-  tap / arrow-key navigation
-- Unseen/seen rings, view receipts with a per-story viewers list (author only),
-  delete your own stories
-- Reply to a story or send a quick emoji reaction — delivered as a DM with a
-  thumbnail of the story
-- Story composer: preview the photo/video and add a caption before publishing
-
 **Notifications** (realtime)
 - Likes, reposts, quotes, replies, follows, @mentions
 - Unread badge pushed over WebSocket
@@ -67,7 +57,7 @@ The project runs out-of-the-box on **SQLite** (zero install) and can switch to
 - Feed rendered as floating frosted-glass cards; floating rounded dock
   navigation on mobile, gradient pill navigation on desktop
 - Living motion design: slowly-drifting aurora background, confetti like
-  bursts, light sweeps on buttons, spinning unseen-story rings, spring
+  bursts, light sweeps on buttons, spring
   modals, blurred page transitions — all disabled under
   `prefers-reduced-motion`
 
