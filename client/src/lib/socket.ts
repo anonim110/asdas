@@ -5,14 +5,13 @@ let socket: Socket | null = null;
 
 // Connects (or reconnects) the realtime socket using the current access token.
 export function connectSocket(): Socket {
-  const token = getAccessToken();
   if (socket) {
-    socket.auth = { token };
     if (!socket.connected) socket.connect();
     return socket;
   }
   socket = io(API_ORIGIN, {
-    auth: { token },
+    // Read the current token for each handshake, including automatic reconnects.
+    auth: (callback) => callback({ token: getAccessToken() }),
     autoConnect: true,
     // Allow polling as a fallback so realtime still works behind proxies /
     // networks that block raw WebSocket upgrades. Socket.io upgrades to WS
@@ -23,11 +22,6 @@ export function connectSocket(): Socket {
     reconnectionDelay: 800,
     reconnectionDelayMax: 5000,
     withCredentials: true,
-  });
-  // Refresh the auth token on every (re)connection attempt so a rotated
-  // access token doesn't break the realtime session.
-  socket.on('reconnect_attempt', () => {
-    if (socket) socket.auth = { token: getAccessToken() };
   });
   return socket;
 }
