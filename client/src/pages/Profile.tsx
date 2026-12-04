@@ -69,8 +69,13 @@ export function Profile() {
   const rel = profile.relationship;
 
   async function copyProfile() {
-    await navigator.clipboard?.writeText(`${window.location.origin}/${username}`);
-    toast('Profile link copied', 'success');
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(`${window.location.origin}/${username}`);
+      toast('Profile link copied', 'success');
+    } catch {
+      toast('Could not copy the profile link. Copy it from the address bar.', 'error');
+    }
   }
 
   return (
