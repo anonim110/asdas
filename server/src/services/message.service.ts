@@ -2,6 +2,7 @@ import { prisma } from '../config/prisma';
 import { ApiError } from '../utils/apiError';
 import { authorSelect } from './serializers';
 import { emitToUser } from '../sockets/io';
+import { attachmentIdFromPath, dmAttachmentPath, isPrivateUploadId, newDmAttachment } from '../utils/dmAttachment';
 
 // A 1:1 conversation is keyed by an ordered pair so (A,B) and (B,A) map to one row.
 function orderPair(a: string, b: string): [string, string] {
@@ -211,11 +212,32 @@ export async function getMessages(conversationId: string, userId: string, cursor
 }
 
 interface MessageAttachments {
-  imageUrl?: string;
-  audioUrl?: string;
-  videoNoteUrl?: string;
+  image?: Express.Multer.File;
+  audio?: Express.Multer.File;
+  videoNote?: Express.Multer.File;
   mediaDurationMs?: number;
   replyToId?: string;
+}
+
+export async function getAttachment(conversationId: string, userId: string, uploadId: string) {
+  if (!isPrivateUploadId(uploadId)) throw ApiError.notFound('Attachment not found');
+  const url = dmAttachmentPath(conversationId, uploadId);
+  const message = await prisma.message.findFirst({
+    where: {
+      conversationId,
+      deletedAt: null,
+      conversation: { OR: [{ userAId: userId }, { userBId: userId }] },
+      OR: [{ imageUrl: url }, { audioUrl: url }, { videoNoteUrl: url }],
+    },
+    select: { id: true },
+  });
+  if (!message) throw ApiError.notFound('Attachment not found');
+  const file = await prisma.storedUpload.findUnique({
+    where: { id: uploadId },
+    select: { data: true, mimeType: true },
+  });
+  if (!file) throw ApiError.notFound('Attachment not found');
+  return file;
 }
 
 export async function canSendTyping(senderId: string, recipientId: string): Promise<boolean> {
@@ -245,8 +267,12 @@ export async function sendMessage(
 ) {
   const otherId = await assertCanSendMessage(conversationId, senderId);
   const text = content.trim();
-  const { imageUrl, audioUrl, videoNoteUrl, mediaDurationMs, replyToId } = attachments;
-  const hasMedia = Boolean(imageUrl || audioUrl || videoNoteUrl);
+  const { mediaDurationMs, replyToId } = attachments;
+  const image = newDmAttachment(conversationId, attachments.image);
+  const audio = newDmAttachment(conversationId, attachments.audio);
+  const video = newDmAttachment(conversationId, attachments.videoNote);
+  const uploads = [image, audio, video].flatMap((file) => file ? [file.data] : []);
+  const hasMedia = uploads.length > 0;
   if (!text && !hasMedia) throw ApiError.badRequest('Message cannot be empty');
   // A reply must target a message inside the same conversation.
   if (replyToId) {
@@ -263,15 +289,16 @@ export async function sendMessage(
         conversationId,
         senderId,
         content: text || null,
-        imageUrl,
-        audioUrl,
-        videoNoteUrl,
+        imageUrl: image?.url,
+        audioUrl: audio?.url,
+        videoNoteUrl: video?.url,
         mediaDurationMs: mediaDurationMs ?? null,
         replyToId: replyToId ?? null,
       },
       include: messageInclude,
     }),
     prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
+    ...uploads.map((data) => prisma.storedUpload.create({ data, select: { id: true } })),
   ]);
 
   const serialized = serializeMessage(message);
@@ -340,17 +367,22 @@ export async function deleteMessage(conversationId: string, messageId: string, u
   await assertParticipant(conversationId, userId);
   const message = await prisma.message.findFirst({
     where: { id: messageId, conversationId },
-    select: { id: true, senderId: true },
+    select: { id: true, senderId: true, imageUrl: true, audioUrl: true, videoNoteUrl: true },
   });
   if (!message) throw ApiError.notFound('Message not found');
   if (message.senderId !== userId) throw ApiError.forbidden('You can only delete your own messages');
 
+  const ids = [message.imageUrl, message.audioUrl, message.videoNoteUrl].flatMap((url) => {
+    const id = attachmentIdFromPath(conversationId, url);
+    return id ? [id] : [];
+  });
   await prisma.$transaction([
     prisma.message.update({
       where: { id: messageId },
       data: { deletedAt: new Date(), content: null, imageUrl: null, audioUrl: null, videoNoteUrl: null },
     }),
     prisma.messageReaction.deleteMany({ where: { messageId } }),
+    ...(ids.length ? [prisma.storedUpload.deleteMany({ where: { id: { in: ids } } })] : []),
   ]);
   return emitMessageUpdate(conversationId, messageId);
 }

@@ -4,7 +4,7 @@ import { assertCanSendMessage } from '../services/message.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { upload } from '../middleware/upload';
+import { uploadDm } from '../middleware/upload';
 import { writeLimiter } from '../middleware/rateLimit';
 import {
   startConversationSchema,
@@ -25,6 +25,7 @@ router.use(requireAuth);
 router.get('/', asyncHandler(message.listConversations));
 router.post('/', validate({ body: startConversationSchema }), asyncHandler(message.startConversation));
 router.get('/:id', asyncHandler(message.getConversation));
+router.get('/:id/attachments/:uploadId', asyncHandler(message.getAttachment));
 router.get('/:id/messages', validate({ query: cursorQuerySchema }), asyncHandler(message.getMessages));
 router.post(
   '/:id/messages',
@@ -35,7 +36,7 @@ router.post(
     }
     next();
   }),
-  upload.fields([
+  uploadDm.fields([
     { name: 'image', maxCount: 1 },
     { name: 'audio', maxCount: 1 },
     { name: 'videoNote', maxCount: 1 },

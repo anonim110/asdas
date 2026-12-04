@@ -1,6 +1,5 @@
 import { Request, Response } from 'express';
 import * as messageService from '../services/message.service';
-import { storeUploadedFile } from '../middleware/upload';
 
 export async function listConversations(req: Request, res: Response) {
   const conversations = await messageService.listConversations(req.userId!);
@@ -27,23 +26,27 @@ export async function sendMessage(req: Request, res: Response) {
   const files = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
   const pick = (field: string) => files[field]?.[0];
 
-  const [imageUrl, audioUrl, videoNoteUrl] = await Promise.all([
-    pick('image') ? storeUploadedFile(pick('image')!) : undefined,
-    pick('audio') ? storeUploadedFile(pick('audio')!) : undefined,
-    pick('videoNote') ? storeUploadedFile(pick('videoNote')!) : undefined,
-  ]);
-
   const durationMs =
     typeof req.body.durationMs === 'number' ? req.body.durationMs : undefined;
 
   const message = await messageService.sendMessage(req.params.id, req.userId!, req.body.content ?? '', {
-    imageUrl,
-    audioUrl,
-    videoNoteUrl,
+    image: pick('image'),
+    audio: pick('audio'),
+    videoNote: pick('videoNote'),
     mediaDurationMs: durationMs,
     replyToId: req.body.replyToId,
   });
   res.status(201).json({ message });
+}
+
+export async function getAttachment(req: Request, res: Response) {
+  const file = await messageService.getAttachment(req.params.id, req.userId!, req.params.uploadId);
+  res.set({
+    'Content-Type': file.mimeType,
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+  });
+  res.send(Buffer.from(file.data));
 }
 
 export async function editMessage(req: Request, res: Response) {

@@ -85,6 +85,7 @@ const en = {
   bookmarkAdded: 'Added to bookmarks',
   bookmarkRemoved: 'Removed from bookmarks',
   loading: 'Loading…',
+  attachmentUnavailable: 'Attachment unavailable',
 
   // Polls
   votes: 'votes',
@@ -241,6 +242,7 @@ const ru: Record<Key, string> = {
   bookmarkAdded: 'Добавлено в закладки',
   bookmarkRemoved: 'Удалено из закладок',
   loading: 'Загрузка…',
+  attachmentUnavailable: 'Вложение недоступно',
 
   votes: 'голосов',
   vote: 'голос',
@@ -388,6 +390,7 @@ const uk: Record<Key, string> = {
   bookmarkAdded: 'Додано до закладок',
   bookmarkRemoved: 'Видалено із закладок',
   loading: 'Завантаження…',
+  attachmentUnavailable: 'Вкладення недоступне',
 
   votes: 'голосів',
   vote: 'голос',
@@ -535,6 +538,7 @@ const es: Record<Key, string> = {
   bookmarkAdded: 'Añadido a guardados',
   bookmarkRemoved: 'Eliminado de guardados',
   loading: 'Cargando…',
+  attachmentUnavailable: 'Archivo adjunto no disponible',
 
   votes: 'votos',
   vote: 'voto',

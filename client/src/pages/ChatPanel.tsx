@@ -12,6 +12,7 @@ import { usePresence } from '../store/presence';
 import { Avatar } from '../components/Avatar';
 import { EmojiPicker } from '../components/EmojiPicker';
 import { Lightbox } from '../components/Lightbox';
+import { MessageAttachment } from '../components/MessageAttachment';
 import { Modal } from '../components/Modal';
 import { Dismiss } from '../components/Dismiss';
 import { GameInviteCard } from '../components/GameInviteCard';
@@ -47,7 +48,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   const [mediaSettingsKind, setMediaSettingsKind] = useState<MediaAccessKind | null>(null);
   const [image, setImage] = useState<{ file: File; preview: string } | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ url: string; messageId: string } | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [recording, setRecording] = useState<null | 'audio' | 'video'>(null);
@@ -119,6 +120,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   }
 
   useEffect(() => {
+    setLightbox(null);
     let active = true;
     api
       .get<{ items: Message[]; nextCursor: string | null }>(`/conversations/${conversation.id}/messages`)
@@ -172,6 +174,9 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
     const onUpdate = (p: { conversationId: string; message: Message }) => {
       if (p.conversationId !== conversation.id) return;
       setMessages((prev) => prev.map((m) => (m.id === p.message.id ? p.message : m)));
+      if (p.message.deletedAt) {
+        setLightbox((open) => open?.messageId === p.message.id ? null : open);
+      }
     };
 
     socket.on('dm:new', onNew);
@@ -548,7 +553,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
                 }}
                 className={`mb-3 flex animate-message-in flex-col ${mine ? 'items-end' : 'items-start'}`}
               >
-                <VideoCircle url={m.videoNoteUrl} />
+                <MessageAttachment url={m.videoNoteUrl}>{(src) => <VideoCircle url={src} />}</MessageAttachment>
                 <p className="mt-1 px-2 text-[11px] text-slate-500 dark:text-slate-400">
                   {relativeTime(m.createdAt)}
                   {mine && m.readAt ? ' - Read' : ''}
@@ -611,15 +616,22 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
                         </button>
                       )}
                       {m.imageUrl && (
-                        <img
-                          src={m.imageUrl}
-                          onClick={() => setLightboxUrl(m.imageUrl)}
-                          className="mb-1 max-h-72 w-full cursor-pointer rounded-2xl object-cover"
-                          alt=""
-                        />
+                        <MessageAttachment url={m.imageUrl}>
+                          {(src) => (
+                            <button type="button" onClick={() => setLightbox({ url: src, messageId: m.id })}>
+                              <img
+                                src={src}
+                                className="mb-1 max-h-72 w-full cursor-pointer rounded-2xl object-cover"
+                                alt={t('photo')}
+                              />
+                            </button>
+                          )}
+                        </MessageAttachment>
                       )}
                       {m.audioUrl ? (
-                        <VoiceMessage url={m.audioUrl} durationMs={m.mediaDurationMs} mine={mine} />
+                        <MessageAttachment url={m.audioUrl}>
+                          {(src) => <VoiceMessage url={src} durationMs={m.mediaDurationMs} mine={mine} />}
+                        </MessageAttachment>
                       ) : invite ? (
                         <GameInviteCard
                           invite={invite}
@@ -637,7 +649,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
                           <div className="flex items-end gap-2.5">
                             <button
                               type="button"
-                              onClick={() => storyReply.mediaType === 'IMAGE' && setLightboxUrl(storyReply.mediaUrl)}
+                              onClick={() => storyReply.mediaType === 'IMAGE' && setLightbox({ url: storyReply.mediaUrl, messageId: m.id })}
                               className="shrink-0 overflow-hidden rounded-xl border-l-4 border-brand/70 transition active:scale-95"
                               aria-label="View story"
                             >
@@ -975,10 +987,10 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
         </form>
       )}
 
-      {lightboxUrl && (
+      {lightbox && (
         <Lightbox
-          media={[{ id: 'dm', url: lightboxUrl, type: 'IMAGE', width: null, height: null } as Media]}
-          onClose={() => setLightboxUrl(null)}
+          media={[{ id: 'dm', url: lightbox.url, type: 'IMAGE', width: null, height: null } as Media]}
+          onClose={() => setLightbox(null)}
         />
       )}
 

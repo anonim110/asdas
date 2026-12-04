@@ -7,6 +7,7 @@ import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { env } from '../config/env';
 import { prisma } from '../config/prisma';
 import { ApiError } from '../utils/apiError';
+import { privateUploadPrefix } from '../utils/dmAttachment';
 
 export const uploadRoot = path.resolve(process.cwd(), env.upload.dir);
 export const uploadPublicPath = '/uploads';
@@ -59,8 +60,23 @@ export const upload = multer({
       : diskStorage,
   limits: { fileSize: env.upload.maxBytes },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype in ALLOWED) cb(null, true);
+    if (Object.prototype.hasOwnProperty.call(ALLOWED, file.mimetype)) cb(null, true);
     else cb(new ApiError(400, `Unsupported file type: ${file.mimetype}`));
+  },
+});
+
+// Private chat files never enter the public disk folder or Cloudinary.
+const dmFieldTypes: Record<string, string> = { image: 'image/', audio: 'audio/', videoNote: 'video/' };
+export const uploadDm = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: env.upload.maxBytes, files: 3 },
+  fileFilter: (_req, file, cb) => {
+    const type = dmFieldTypes[file.fieldname];
+    if (type && file.mimetype.startsWith(type) && Object.prototype.hasOwnProperty.call(ALLOWED, file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(ApiError.badRequest('Unsupported attachment type'));
+    }
   },
 });
 
@@ -117,6 +133,9 @@ export async function serveStoredUpload(
   res: Response,
   next: NextFunction,
 ) {
+  if (req.params.id.startsWith(privateUploadPrefix)) {
+    throw ApiError.notFound('Upload not found');
+  }
   const stored = await prisma.storedUpload.findUnique({
     where: { id: req.params.id },
     select: { data: true, mimeType: true, size: true },
