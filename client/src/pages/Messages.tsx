@@ -25,21 +25,22 @@ export function Messages() {
   const [typingFrom, setTypingFrom] = useState<Record<string, boolean>>({});
   const typingTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
-  const { data: conversations, isLoading } = useQuery({
+  const listQuery = useQuery({
     queryKey: ['conversations'],
     queryFn: async () => (await api.get<{ conversations: Conversation[] }>('/conversations')).data.conversations,
     refetchOnMount: 'always',
     staleTime: 0,
   });
 
+  const { data: conversations, isLoading } = listQuery;
   const fromList = conversations?.find((c) => c.id === id);
-  const { data: single } = useQuery({
+  const singleQuery = useQuery({
     queryKey: ['conversation', id],
     queryFn: async () => (await api.get<{ conversation: Conversation }>(`/conversations/${id}`)).data.conversation,
     enabled: !!id && !fromList,
   });
 
-  const active = fromList ?? single;
+  const active = fromList ?? singleQuery.data;
 
   useEffect(() => {
     if (conversations?.length) {
@@ -101,6 +102,13 @@ export function Messages() {
 
         {isLoading ? (
           <Spinner />
+        ) : listQuery.isError && !conversations ? (
+          <div role="alert" className="space-y-3 p-8 text-center text-slate-500 dark:text-slate-400">
+            <p>{t('conversationsLoadFailed')}</p>
+            <button type="button" className="btn-outline" onClick={() => void listQuery.refetch()}>
+              {t('retryLoad')}
+            </button>
+          </div>
         ) : !conversations?.length ? (
           <p className="p-8 text-center text-slate-500 dark:text-slate-400">
             {t('noConversations')}
@@ -156,7 +164,17 @@ export function Messages() {
           <ChatPanel conversation={active} />
         ) : (
           <div className="flex h-full items-center justify-center p-8 text-center text-slate-500 dark:text-slate-400">
-            {id ? <Spinner /> : t('selectConversation')}
+            {!id ? t('selectConversation') : singleQuery.isError && !singleQuery.isFetching ? (
+              <div role="alert" className="space-y-3">
+                <p>{t('conversationLoadFailed')}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button type="button" className="btn-outline" onClick={() => void singleQuery.refetch()}>
+                    {t('retryLoad')}
+                  </button>
+                  <Link className="btn-outline" to="/messages">{t('backToConversations')}</Link>
+                </div>
+              </div>
+            ) : <Spinner />}
           </div>
         )}
       </div>

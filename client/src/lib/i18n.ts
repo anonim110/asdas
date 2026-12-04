@@ -120,6 +120,10 @@ const en = {
   // Messages page
   noConversations: 'No conversations yet. Visit a profile to start one.',
   selectConversation: 'Select a conversation to start chatting.',
+  conversationsLoadFailed: 'Couldn’t load conversations.',
+  conversationLoadFailed: 'Couldn’t open this conversation.',
+  retryLoad: 'Try again',
+  backToConversations: 'Back to conversations',
 
   // Notifications
   filterAll: 'All',
@@ -274,6 +278,10 @@ const ru: Record<Key, string> = {
 
   noConversations: 'Диалогов пока нет. Зайдите в профиль, чтобы начать.',
   selectConversation: 'Выберите диалог, чтобы начать общение.',
+  conversationsLoadFailed: 'Не удалось загрузить диалоги.',
+  conversationLoadFailed: 'Не удалось открыть этот диалог.',
+  retryLoad: 'Повторить',
+  backToConversations: 'К диалогам',
 
   filterAll: 'Все',
   filterMentions: 'Упоминания',
@@ -422,6 +430,10 @@ const uk: Record<Key, string> = {
 
   noConversations: 'Діалогів поки немає. Зайдіть у профіль, щоб почати.',
   selectConversation: 'Виберіть діалог, щоб почати спілкування.',
+  conversationsLoadFailed: 'Не вдалося завантажити діалоги.',
+  conversationLoadFailed: 'Не вдалося відкрити цей діалог.',
+  retryLoad: 'Спробувати ще раз',
+  backToConversations: 'До діалогів',
 
   filterAll: 'Усі',
   filterMentions: 'Згадки',
@@ -570,6 +582,10 @@ const es: Record<Key, string> = {
 
   noConversations: 'Aún no hay conversaciones. Visita un perfil para empezar.',
   selectConversation: 'Selecciona una conversación para chatear.',
+  conversationsLoadFailed: 'No se pudieron cargar las conversaciones.',
+  conversationLoadFailed: 'No se pudo abrir esta conversación.',
+  retryLoad: 'Reintentar',
+  backToConversations: 'Volver a las conversaciones',
 
   filterAll: 'Todo',
   filterMentions: 'Menciones',
