@@ -41,6 +41,11 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   const setDmUnread = useRealtime((s) => s.setDmUnread);
   const [messages, setMessages] = useState<Message[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [historyStatus, setHistoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [historyAttempt, setHistoryAttempt] = useState(0);
+  const [olderStatus, setOlderStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const olderRequest = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
   const [text, setText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -120,26 +125,38 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   }
 
   useEffect(() => {
-    setLightbox(null);
-    let active = true;
+    const controller = new AbortController();
+    let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+    setHistoryStatus('loading');
     api
-      .get<{ items: Message[]; nextCursor: string | null }>(`/conversations/${conversation.id}/messages`)
+      .get<{ items: Message[]; nextCursor: string | null }>(`/conversations/${conversation.id}/messages`, {
+        signal: controller.signal,
+      })
       .then(({ data }) => {
-        if (!active) return;
-        setMessages([...data.items].reverse());
+        if (controller.signal.aborted) return;
+        // Keep messages received live while this request was in flight.
+        setMessages((current) => {
+          const seen = new Set(current.map((message) => message.id));
+          return [...data.items].reverse().filter((message) => !seen.has(message.id)).concat(current);
+        });
         setNextCursor(data.nextCursor);
-        setReplyTo(null);
-        setEditing(null);
+        setHistoryStatus('ready');
         clearUnreadForActiveConversation();
-        setTimeout(() => bottomRef.current?.scrollIntoView(), 50);
+        scrollTimer = setTimeout(() => bottomRef.current?.scrollIntoView(), 50);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHistoryStatus('error');
       });
 
+    return () => {
+      controller.abort();
+      clearTimeout(scrollTimer);
+    };
+  }, [conversation.id, historyAttempt]);
+
+  useEffect(() => {
     getSocket()?.emit('dm:read', { conversationId: conversation.id });
     api.post(`/conversations/${conversation.id}/read`).catch(() => {});
-
-    return () => {
-      active = false;
-    };
   }, [conversation.id]);
 
   useEffect(() => {
@@ -252,13 +269,27 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   }
 
   async function loadOlder() {
-    if (!nextCursor) return;
-    const { data } = await api.get<{ items: Message[]; nextCursor: string | null }>(
-      `/conversations/${conversation.id}/messages`,
-      { params: { cursor: nextCursor } },
-    );
-    setMessages((prev) => [...[...data.items].reverse(), ...prev]);
-    setNextCursor(data.nextCursor);
+    if (!nextCursor || olderRequest.current) return;
+    const controller = new AbortController();
+    olderRequest.current = controller;
+    setOlderStatus('loading');
+    try {
+      const { data } = await api.get<{ items: Message[]; nextCursor: string | null }>(
+        `/conversations/${conversation.id}/messages`,
+        { params: { cursor: nextCursor }, signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
+      setMessages((prev) => {
+        const seen = new Set(prev.map((message) => message.id));
+        return [...data.items].reverse().filter((message) => !seen.has(message.id)).concat(prev);
+      });
+      setNextCursor(data.nextCursor);
+      setOlderStatus('idle');
+    } catch {
+      if (!controller.signal.aborted) setOlderStatus('error');
+    } finally {
+      if (olderRequest.current === controller) olderRequest.current = null;
+    }
   }
 
   async function deliver(content: string, img: typeof image, replyToId?: string): Promise<boolean> {
@@ -347,6 +378,10 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
           ? { audio: true }
           : { audio: true, video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } } },
       );
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       recStreamRef.current = stream;
       setMediaSettingsKind(null);
       recChunksRef.current = [];
@@ -373,6 +408,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
         }, 0);
       }
     } catch (err) {
+      if (!mounted.current) return;
       const details = mediaErrorDetails(err);
       setError(details.message);
       setMediaSettingsKind(details.settingsKind);
@@ -394,15 +430,29 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
 
   // Stop any in-progress recording if the chat unmounts (e.g. switching chats).
   useEffect(
-    () => () => {
-      clearInterval(recTimerRef.current);
-      recCanceledRef.current = true;
-      const recorder = recorderRef.current;
-      if (recorder && recorder.state !== 'inactive') recorder.stop();
-      recStreamRef.current?.getTracks().forEach((t) => t.stop());
+    () => {
+      mounted.current = true;
+      return () => {
+        mounted.current = false;
+        olderRequest.current?.abort();
+        olderRequest.current = null;
+        clearTimeout(typingTimeout.current);
+        clearInterval(recTimerRef.current);
+        recCanceledRef.current = true;
+        const recorder = recorderRef.current;
+        if (recorder && recorder.state !== 'inactive') recorder.stop();
+        recStreamRef.current?.getTracks().forEach((t) => t.stop());
+      };
     },
     [],
   );
+
+  useEffect(() => {
+    const preview = image?.preview;
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [image]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -529,12 +579,26 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
         }}
         className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
       >
-        {nextCursor && (
-          <button onClick={loadOlder} className="mx-auto mb-4 block rounded-full px-4 py-2 text-sm font-bold text-brand hover:bg-violet-50 dark:hover:bg-white/[0.06]">
-            {t('loadOlder')}
-          </button>
+        {historyStatus === 'loading' && (
+          <p role="status" className="py-4 text-center text-sm text-slate-500">{t('historyLoading')}</p>
         )}
-        {normalizedSearch && visibleMessages.length === 0 && (
+        {historyStatus === 'error' && (
+          <div role="alert" className="space-y-2 py-4 text-center text-sm text-slate-500">
+            <p>{t('historyLoadFailed')}</p>
+            <button type="button" className="btn-outline" onClick={() => setHistoryAttempt((attempt) => attempt + 1)}>
+              {t('retryLoad')}
+            </button>
+          </div>
+        )}
+        {nextCursor && (
+          <div className="mb-4 text-center">
+            {olderStatus === 'error' && <p role="alert" className="text-sm text-slate-500">{t('olderHistoryLoadFailed')}</p>}
+            <button type="button" onClick={() => void loadOlder()} disabled={olderStatus === 'loading'} className="rounded-full px-4 py-2 text-sm font-bold text-brand hover:bg-violet-50 disabled:opacity-50 dark:hover:bg-white/[0.06]">
+              {t(olderStatus === 'loading' ? 'historyLoading' : olderStatus === 'error' ? 'retryLoad' : 'loadOlder')}
+            </button>
+          </div>
+        )}
+        {historyStatus === 'ready' && normalizedSearch && visibleMessages.length === 0 && (
           <p className="py-10 text-center text-sm text-slate-500">{t('noMatchingMessages')}</p>
         )}
         {visibleMessages.map((m) => {

@@ -161,7 +161,7 @@ export function Messages() {
 
       <div className={`min-h-0 min-w-0 overflow-hidden ${id ? '' : 'hidden md:block'}`}>
         {active ? (
-          <ChatPanel conversation={active} />
+          <ChatPanel key={active.id} conversation={active} />
         ) : (
           <div className="flex h-full items-center justify-center p-8 text-center text-slate-500 dark:text-slate-400">
             {!id ? t('selectConversation') : singleQuery.isError && !singleQuery.isFetching ? (
