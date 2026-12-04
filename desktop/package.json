@@ -26,7 +26,6 @@
     "files": [
       "main.js",
       "preload.js",
-      "game-detection.js",
       "loading.html",
       "build/icon.png"
     ],

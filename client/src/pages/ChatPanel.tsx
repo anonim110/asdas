@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Send, ImagePlus, Smile, X, Phone, Video, Search, Gamepad2, Mic, CircleDot, Trash2, Reply, Pencil, ChevronDown, Check, CheckCheck, Forward } from 'lucide-react';
+import { ArrowLeft, Send, ImagePlus, Smile, X, Search, Mic, CircleDot, Trash2, Reply, Pencil, ChevronDown, Check, CheckCheck, Forward } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import { useAuth } from '../store/auth';
@@ -9,7 +9,6 @@ import { toast as toastGlobal } from '../store/toast';
 import { useT } from '../lib/i18n';
 import { useRealtime } from '../store/realtime';
 import { usePresence } from '../store/presence';
-import { useCall } from '../store/call';
 import { Avatar } from '../components/Avatar';
 import { EmojiPicker } from '../components/EmojiPicker';
 import { Lightbox } from '../components/Lightbox';
@@ -18,11 +17,10 @@ import { Dismiss } from '../components/Dismiss';
 import { GameInviteCard } from '../components/GameInviteCard';
 import { VoiceMessage } from '../components/VoiceMessage';
 import { VideoCircle } from '../components/VideoCircle';
-import { GameStatus } from '../components/GameStatus';
 import { mediaErrorDetails, openMediaSettings, requestUserMedia } from '../lib/mediaAccess';
 import type { MediaAccessKind } from '../lib/desktop';
 import { relativeTime } from '../lib/format';
-import { encodeGameInvite, messagePreview, parseGameInvite } from '../lib/gameInvite';
+import { messagePreview, parseGameInvite } from '../lib/gameInvite';
 import { isEmojiOnly, parsePostShare, parseStoryReply } from '../lib/messageCards';
 import {
   canRecordMedia,
@@ -40,7 +38,6 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   const navigate = useNavigate();
   const me = useAuth((s) => s.user);
   const setDmUnread = useRealtime((s) => s.setDmUnread);
-  const startCall = useCall((s) => s.startCall);
   const [messages, setMessages] = useState<Message[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -53,8 +50,6 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [gameInviteOpen, setGameInviteOpen] = useState(false);
-  const [gameInvite, setGameInvite] = useState({ game: '', mode: '', startsAt: '', note: '' });
   const [recording, setRecording] = useState<null | 'audio' | 'video'>(null);
   const [recElapsed, setRecElapsed] = useState(0);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -466,16 +461,6 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
     }
   }
 
-  async function sendGameInvite(e: React.FormEvent) {
-    e.preventDefault();
-    if (!gameInvite.game.trim() || isSending) return;
-    const sent = await deliver(encodeGameInvite(gameInvite), null);
-    if (sent) {
-      setGameInviteOpen(false);
-      setGameInvite({ game: '', mode: '', startsAt: '', note: '' });
-    }
-  }
-
   function pickImage(file: File | undefined) {
     if (file) setImage({ file, preview: URL.createObjectURL(file) });
   }
@@ -509,7 +494,6 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <p className="truncate font-extrabold text-slate-950 dark:text-white">{conversation.other.displayName}</p>
-            <GameStatus userId={conversation.other.id} status={conversation.other.gameStatus} />
           </div>
           <p className="truncate text-sm font-medium text-slate-500 dark:text-slate-400">
             {online ? (
@@ -522,7 +506,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
           </p>
         </div>
 
-        {/* Voice / video call this friend */}
+        {/* Conversation actions */}
         <div className="flex shrink-0 items-center">
           <button
             type="button"
@@ -532,22 +516,6 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
             title="Search"
           >
             <Search size={19} />
-          </button>
-          <button
-            onClick={() => startCall(conversation.other, 'audio')}
-            className="icon-button text-brand"
-            aria-label="Start voice call"
-            title="Voice call"
-          >
-            <Phone size={20} />
-          </button>
-          <button
-            onClick={() => startCall(conversation.other, 'video')}
-            className="icon-button text-brand"
-            aria-label="Start video call"
-            title="Video call"
-          >
-            <Video size={20} />
           </button>
         </div>
       </div>
@@ -977,15 +945,6 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
           <button type="button" onClick={() => fileRef.current?.click()} className="icon-button shrink-0 text-brand" aria-label="Attach image">
             <ImagePlus size={20} />
           </button>
-          <button
-            type="button"
-            onClick={() => setGameInviteOpen(true)}
-            className="icon-button shrink-0 text-brand"
-            aria-label="Create game invite"
-            title="Game invite"
-          >
-            <Gamepad2 size={20} />
-          </button>
           <div className="relative shrink-0">
             <button type="button" onClick={() => setEmojiOpen((o) => !o)} className="icon-button text-brand" aria-label="Add emoji">
               <Smile size={20} />
@@ -1047,55 +1006,6 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
           onClose={() => setLightboxUrl(null)}
         />
       )}
-
-      <Modal open={gameInviteOpen} onClose={() => setGameInviteOpen(false)} title="Invite to game">
-        <form onSubmit={sendGameInvite} className="space-y-4 pt-2">
-          <label className="block">
-            <span className="mb-1 block text-sm font-bold">Game</span>
-            <input
-              className="input"
-              value={gameInvite.game}
-              onChange={(e) => setGameInvite((current) => ({ ...current, game: e.target.value }))}
-              maxLength={60}
-              placeholder="Valorant, Minecraft, CS2..."
-              autoFocus
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-bold">Mode or squad</span>
-            <input
-              className="input"
-              value={gameInvite.mode}
-              onChange={(e) => setGameInvite((current) => ({ ...current, mode: e.target.value }))}
-              maxLength={60}
-              placeholder="Ranked duo, raid, casual..."
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-bold">When</span>
-            <input
-              className="input"
-              value={gameInvite.startsAt}
-              onChange={(e) => setGameInvite((current) => ({ ...current, startsAt: e.target.value }))}
-              maxLength={80}
-              placeholder="Tonight at 20:00"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-bold">Note</span>
-            <textarea
-              className="input min-h-20 resize-none"
-              value={gameInvite.note}
-              onChange={(e) => setGameInvite((current) => ({ ...current, note: e.target.value }))}
-              maxLength={240}
-              placeholder="Need one support player. Voice chat on."
-            />
-          </label>
-          <button type="submit" className="btn-primary w-full" disabled={!gameInvite.game.trim() || isSending}>
-            <Gamepad2 size={18} /> {isSending ? 'Sending...' : 'Send squad invite'}
-          </button>
-        </form>
-      </Modal>
 
       {forwardMsg && (
         <ForwardModal

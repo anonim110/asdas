@@ -21,7 +21,6 @@ const {
   ipcMain,
   shell,
   dialog,
-  desktopCapturer,
   systemPreferences,
 } = require('electron');
 const path = require('path');
@@ -29,7 +28,6 @@ const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
 const { fork } = require('child_process');
-const { scanRunningGame } = require('./game-detection');
 
 const REMOTE_URL = process.env.MURMUR_URL || 'https://murmur-social.onrender.com';
 const DEV_RENDERER_URL = 'http://localhost:5173';
@@ -46,11 +44,6 @@ let serverProcess = null;
 let mainWindow = null;
 let tray = null;
 let quitting = false;
-let gameTrackingEnabled = true;
-let gameTrackingTimer = null;
-let detectedGame = null;
-let gameScanRunning = false;
-
 const ICON_PATH = path.join(__dirname, 'build', 'icon.png');
 
 function showMainWindow() {
@@ -61,39 +54,6 @@ function showMainWindow() {
 }
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-
-function sendDetectedGame(game) {
-  detectedGame = game;
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('murmur:game-activity', game);
-  }
-}
-
-async function pollGameActivity() {
-  if (!gameTrackingEnabled || gameScanRunning) return;
-  gameScanRunning = true;
-  try {
-    const game = await scanRunningGame();
-    if (game !== detectedGame) sendDetectedGame(game);
-  } finally {
-    gameScanRunning = false;
-  }
-}
-
-function updateGameTracking(enabled) {
-  gameTrackingEnabled = enabled !== false;
-  if (!gameTrackingEnabled) {
-    sendDetectedGame(null);
-    return;
-  }
-  void pollGameActivity();
-}
-
-function startGameTracking() {
-  if (gameTrackingTimer) return;
-  void pollGameActivity();
-  gameTrackingTimer = setInterval(pollGameActivity, 15_000);
-}
 
 function mediaAccessStatus() {
   const read = (type) => {
@@ -314,7 +274,6 @@ function createWindow(url, { devtools = false, defer = false } = {}) {
   // Grant only permissions Murmur uses, and only to the configured app origin.
   const allowedPermissions = new Set([
     'media',
-    'display-capture', // screen sharing
     'notifications',
     'clipboard-sanitized-write',
   ]);
@@ -351,22 +310,7 @@ function createWindow(url, { devtools = false, defer = false } = {}) {
     );
   });
 
-  // Screen sharing (getDisplayMedia) needs an explicit source in Electron;
-  // auto-grant the primary screen so "Share screen" works without a picker.
-  if (mainWindow.webContents.session.setDisplayMediaRequestHandler) {
-    mainWindow.webContents.session.setDisplayMediaRequestHandler((_request, callback) => {
-      desktopCapturer
-        .getSources({ types: ['screen'] })
-        .then((sources) => callback(sources[0] ? { video: sources[0] } : undefined))
-        .catch(() => callback(undefined));
-    });
-  }
-
   mainWindow.once('ready-to-show', () => mainWindow.show());
-  mainWindow.webContents.on('did-finish-load', () => {
-    mainWindow?.webContents.send('murmur:game-activity', gameTrackingEnabled ? detectedGame : null);
-  });
-
   // Closing the window hides it to the tray instead of quitting.
   mainWindow.on('close', (event) => {
     if (!quitting) {
@@ -459,8 +403,6 @@ if (!app.requestSingleInstanceLock()) {
     if (mode === 'remote') connectRemote();
   });
 
-  ipcMain.handle('murmur:game-activity:get', () => (gameTrackingEnabled ? detectedGame : null));
-  ipcMain.on('murmur:game-tracking:set', (_event, enabled) => updateGameTracking(enabled));
   ipcMain.handle('murmur:media-access:status', () => mediaAccessStatus());
   ipcMain.handle('murmur:media-access:request', async (_event, request = {}) => {
     if (process.platform === 'darwin') {
@@ -473,7 +415,6 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     await boot();
-    startGameTracking();
   });
 
   app.on('activate', () => {
@@ -487,10 +428,6 @@ app.on('window-all-closed', () => {});
 
 app.on('before-quit', () => {
   quitting = true;
-  if (gameTrackingTimer) {
-    clearInterval(gameTrackingTimer);
-    gameTrackingTimer = null;
-  }
   if (serverProcess) {
     serverProcess.kill();
     serverProcess = null;
