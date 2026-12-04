@@ -16,6 +16,11 @@ import {
 
 const router = Router();
 
+// A conversation response contains personal data and must stay fresh after socket updates.
+router.use((_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 router.use(requireAuth);
 router.get('/', asyncHandler(message.listConversations));
 router.post('/', validate({ body: startConversationSchema }), asyncHandler(message.startConversation));
