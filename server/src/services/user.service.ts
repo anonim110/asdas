@@ -2,6 +2,8 @@ import { prisma } from '../config/prisma';
 import { ApiError } from '../utils/apiError';
 import { authorSelect } from './serializers';
 import { createNotification, removeNotification } from './notification.service';
+import { tryGetIO } from '../sockets/io';
+import { endCallsBetween } from '../sockets/calls';
 
 // Public profile shape including follow counts and the viewer's relationship.
 export async function getProfile(username: string, viewerId?: string) {
@@ -198,6 +200,10 @@ export async function blockUser(blockerId: string, username: string) {
       },
     }),
   ]);
+
+  // A block must also hang up any call in progress between the two users.
+  const io = tryGetIO();
+  if (io) endCallsBetween(io, blockerId, target.id);
 }
 
 export async function unblockUser(blockerId: string, username: string) {

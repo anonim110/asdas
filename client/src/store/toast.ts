@@ -6,6 +6,8 @@ export interface Toast {
   id: number;
   message: string;
   type: ToastType;
+  /** True while the exit animation plays. */
+  leaving?: boolean;
 }
 
 interface ToastState {
@@ -25,7 +27,13 @@ export const useToast = create<ToastState>((set, get) => ({
     set((s) => ({ toasts: [...s.toasts, { id, message, type }] }));
     setTimeout(() => get().dismiss(id), 3200);
   },
-  dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  // Plays the exit animation first, then removes the toast.
+  dismiss: (id) => {
+    const toast = get().toasts.find((t) => t.id === id);
+    if (!toast || toast.leaving) return;
+    set((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)) }));
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 170);
+  },
 }));
 
 // Convenience helper for non-React code.

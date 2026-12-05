@@ -6,6 +6,8 @@ import { postInclude, serializePoll, serializePost } from './serializers';
 import { createNotification, removeNotification } from './notification.service';
 import { assertCanPostTo } from './community.service';
 import { emitToPost } from '../sockets/io';
+import { assertPostVisible, isBlockedBetween, visiblePostsFilter } from './access';
+import { getHiddenUserIds } from './user.service';
 
 export interface MediaInput {
   url: string;
@@ -108,14 +110,34 @@ export async function createPost({
     throw ApiError.badRequest('A post cannot have both a poll and media');
   }
 
-  // Validate referenced posts exist.
+  // Validate referenced posts exist, are visible to the author and that the
+  // author has not been blocked by (or blocked) the people involved.
+  let inheritedCommunityId: string | undefined;
   if (parentId) {
-    const parent = await prisma.post.findUnique({ where: { id: parentId } });
+    await assertPostVisible(parentId, authorId);
+    const parent = await prisma.post.findUnique({
+      where: { id: parentId },
+      select: { authorId: true, communityId: true },
+    });
     if (!parent) throw ApiError.notFound('Parent post not found');
+    if (await isBlockedBetween(authorId, parent.authorId)) {
+      throw ApiError.forbidden('You cannot reply to this post');
+    }
+    // Replies stay inside the community of the post they answer, so they never
+    // surface in public profiles / search for private conversations.
+    inheritedCommunityId = parent.communityId ?? undefined;
   }
   if (quotedPostId) {
-    const quoted = await prisma.post.findUnique({ where: { id: quotedPostId } });
+    await assertPostVisible(quotedPostId, authorId);
+    const quoted = await prisma.post.findUnique({
+      where: { id: quotedPostId },
+      select: { authorId: true, communityId: true, community: { select: { isPrivate: true } } },
+    });
     if (!quoted) throw ApiError.notFound('Quoted post not found');
+    if (quoted.community?.isPrivate) throw ApiError.badRequest('Posts from private communities cannot be quoted');
+    if (await isBlockedBetween(authorId, quoted.authorId)) {
+      throw ApiError.forbidden('You cannot quote this post');
+    }
   }
   // Posting into a community requires membership (top-level posts only).
   if (communityId) {
@@ -129,7 +151,7 @@ export async function createPost({
       content: trimmed,
       parentId,
       quotedPostId,
-      communityId,
+      communityId: communityId ?? inheritedCommunityId,
       media: media?.length
         ? { create: media.map((m) => ({ url: m.url, type: m.type, width: m.width, height: m.height })) }
         : undefined,
@@ -177,6 +199,7 @@ const pollWithCounts = (viewerId?: string) => ({
 // Cast (or change) a vote in a post's poll. Votes can be switched until the
 // poll closes. Everyone watching the post gets a live 'poll:update'.
 export async function votePoll(postId: string, userId: string, optionId: string) {
+  await assertPostVisible(postId, userId);
   const poll = await prisma.poll.findUnique({
     where: { postId },
     include: { options: { select: { id: true } } },
@@ -202,12 +225,14 @@ export async function votePoll(postId: string, userId: string, optionId: string)
 }
 
 export async function getPostById(id: string, viewerId?: string) {
+  await assertPostVisible(id, viewerId);
   const post = await prisma.post.findUnique({ where: { id }, include: postInclude(viewerId) });
   if (!post) throw ApiError.notFound('Post not found');
   return serializePost(post);
 }
 
 export async function getThread(id: string, viewerId?: string) {
+  await assertPostVisible(id, viewerId);
   // Count a view (best-effort; ignored for the post's own author).
   const existing = await prisma.post.findUnique({ where: { id }, select: { authorId: true } });
   if (existing && existing.authorId !== viewerId) {
@@ -234,8 +259,10 @@ export async function getThread(id: string, viewerId?: string) {
 }
 
 export async function getReplies(postId: string, viewerId?: string, cursor?: string, limit = 20) {
+  await assertPostVisible(postId, viewerId);
+  const hidden = viewerId ? await getHiddenUserIds(viewerId) : [];
   const items = await prisma.post.findMany({
-    where: { parentId: postId },
+    where: { parentId: postId, ...(hidden.length ? { authorId: { notIn: hidden } } : {}) },
     include: postInclude(viewerId),
     orderBy: { createdAt: 'asc' },
     take: limit + 1,
@@ -282,8 +309,10 @@ export async function updatePost(id: string, userId: string, content: string) {
 // ───────────────────────── Likes ─────────────────────────
 
 export async function likePost(postId: string, userId: string) {
+  await assertPostVisible(postId, userId);
   const post = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
   if (!post) throw ApiError.notFound('Post not found');
+  if (await isBlockedBetween(userId, post.authorId)) throw ApiError.forbidden('You cannot like this post');
 
   await prisma.like.upsert({
     where: { userId_postId: { userId, postId } },
@@ -305,8 +334,14 @@ export async function unlikePost(postId: string, userId: string) {
 // ──────────────────────── Reposts ────────────────────────
 
 export async function repost(postId: string, userId: string) {
-  const original = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
+  await assertPostVisible(postId, userId);
+  const original = await prisma.post.findUnique({
+    where: { id: postId },
+    select: { authorId: true, repostOfId: true, community: { select: { isPrivate: true } } },
+  });
   if (!original) throw ApiError.notFound('Post not found');
+  if (original.community?.isPrivate) throw ApiError.badRequest('Posts from private communities cannot be reposted');
+  if (await isBlockedBetween(userId, original.authorId)) throw ApiError.forbidden('You cannot repost this post');
 
   const existing = await prisma.post.findFirst({ where: { repostOfId: postId, authorId: userId } });
   if (!existing) {
@@ -327,6 +362,7 @@ export async function unrepost(postId: string, userId: string) {
 // ─────────────────────── Bookmarks ───────────────────────
 
 export async function bookmarkPost(postId: string, userId: string) {
+  await assertPostVisible(postId, userId);
   const post = await prisma.post.findUnique({ where: { id: postId }, select: { id: true } });
   if (!post) throw ApiError.notFound('Post not found');
   await prisma.bookmark.upsert({
@@ -342,7 +378,7 @@ export async function unbookmarkPost(postId: string, userId: string) {
 
 export async function listBookmarks(userId: string, cursor?: string, limit = 20) {
   const items = await prisma.bookmark.findMany({
-    where: { userId },
+    where: { userId, post: visiblePostsFilter(userId) },
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
     ...(cursor ? { cursor: { userId_postId: { userId, postId: cursor } }, skip: 1 } : {}),

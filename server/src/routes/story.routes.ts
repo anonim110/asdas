@@ -3,7 +3,7 @@ import * as story from '../controllers/story.controller';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { upload } from '../middleware/upload';
+import { upload, verifyUploads } from '../middleware/upload';
 import { writeLimiter } from '../middleware/rateLimit';
 import { createStorySchema } from '../validators/schemas';
 
@@ -15,6 +15,7 @@ router.post(
   '/',
   writeLimiter,
   upload.single('media'),
+  verifyUploads,
   validate({ body: createStorySchema }),
   asyncHandler(story.create),
 );

@@ -8,6 +8,7 @@ import messageRoutes from './message.routes';
 import communityRoutes from './community.routes';
 import storyRoutes from './story.routes';
 import discoverRoutes from './discover.routes';
+import callRoutes from './call.routes';
 
 const router = Router();
 
@@ -21,6 +22,7 @@ router.use('/notifications', notificationRoutes);
 router.use('/conversations', messageRoutes);
 router.use('/communities', communityRoutes);
 router.use('/stories', storyRoutes);
+router.use('/calls', callRoutes);
 router.use('/', discoverRoutes);
 
 export default router;

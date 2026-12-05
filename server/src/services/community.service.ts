@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma';
 import { ApiError } from '../utils/apiError';
 import { authorSelect, postInclude, serializePost } from './serializers';
-import { emitToCommunity } from '../sockets/io';
+import { emitToCommunity, removeUserFromCommunityRoom } from '../sockets/io';
 
 const PAGE = 20;
 
@@ -115,8 +115,17 @@ async function assertMember(communityId: string, userId: string) {
 }
 
 export async function joinCommunity(userId: string, slug: string) {
-  const community = await prisma.community.findUnique({ where: { slug }, select: { id: true } });
+  const community = await prisma.community.findUnique({ where: { slug }, select: { id: true, isPrivate: true } });
   if (!community) throw ApiError.notFound('Community not found');
+  if (community.isPrivate) {
+    // Private communities are invite-only: an existing member may "re-join"
+    // (no-op) but nobody can add themselves.
+    const existing = await prisma.communityMember.findUnique({
+      where: { communityId_userId: { communityId: community.id, userId } },
+      select: { userId: true },
+    });
+    if (!existing) throw ApiError.forbidden('This community is private and invite-only');
+  }
   await prisma.communityMember.upsert({
     where: { communityId_userId: { communityId: community.id, userId } },
     create: { communityId: community.id, userId, role: 'MEMBER' },
@@ -133,6 +142,8 @@ export async function leaveCommunity(userId: string, slug: string) {
   if (!community) throw ApiError.notFound('Community not found');
   if (community.ownerId === userId) throw ApiError.badRequest('The owner cannot leave their community');
   await prisma.communityMember.deleteMany({ where: { communityId: community.id, userId } });
+  // Stop live chat delivery to this user's open tabs right away.
+  removeUserFromCommunityRoom(userId, community.id);
   return getCommunity(slug, userId);
 }
 
@@ -159,9 +170,13 @@ export async function getCommunityFeed(slug: string, viewerId?: string, cursor?:
   return { items: page.map(serializePost), nextCursor: hasMore ? page[page.length - 1].id : null };
 }
 
-export async function listMembers(slug: string, cursor?: string, limit = 30) {
-  const community = await prisma.community.findUnique({ where: { slug }, select: { id: true } });
+export async function listMembers(slug: string, viewerId?: string, cursor?: string, limit = 30) {
+  const community = await prisma.community.findUnique({ where: { slug }, select: { id: true, isPrivate: true } });
   if (!community) throw ApiError.notFound('Community not found');
+  if (community.isPrivate) {
+    if (!viewerId) throw ApiError.forbidden('This community is private');
+    await assertMember(community.id, viewerId);
+  }
   const rows = await prisma.communityMember.findMany({
     where: { communityId: community.id },
     orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],

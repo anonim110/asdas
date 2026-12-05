@@ -3,6 +3,7 @@ import { prisma } from '../config/prisma';
 import { ApiError } from '../utils/apiError';
 import { postInclude, serializePost } from './serializers';
 import { getHiddenUserIds } from './user.service';
+import { visiblePostsFilter } from './access';
 
 const PAGE = 20;
 
@@ -97,7 +98,7 @@ export async function getUserPosts(
 
   if (tab === 'likes') {
     const rows = await prisma.like.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, post: visiblePostsFilter(viewerId) },
       orderBy: { createdAt: 'desc' },
       take: limit + 1,
       ...(cursor ? { cursor: { userId_postId: { userId: user.id, postId: cursor } }, skip: 1 } : {}),
@@ -117,7 +118,7 @@ export async function getUserPosts(
   if (tab === 'media') where = { authorId: user.id, media: { some: {} } };
 
   const items = await prisma.post.findMany({
-    where,
+    where: { ...where, AND: [visiblePostsFilter(viewerId)] },
     include: postInclude(viewerId),
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit + 1,
@@ -128,8 +129,8 @@ export async function getUserPosts(
 
   // Surface the pinned post at the top of the first page of the "posts" tab.
   if (tab === 'posts' && !cursor && user.pinnedPostId) {
-    const pinned = await prisma.post.findUnique({
-      where: { id: user.pinnedPostId },
+    const pinned = await prisma.post.findFirst({
+      where: { id: user.pinnedPostId, AND: [visiblePostsFilter(viewerId)] },
       include: postInclude(viewerId),
     });
     if (pinned) {

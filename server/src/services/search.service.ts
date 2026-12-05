@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { authorSelect, postInclude, serializePost } from './serializers';
 import { getHiddenUserIds } from './user.service';
+import { visiblePostsFilter } from './access';
 
 // User search by username or display name (case-insensitive substring).
 export async function searchUsers(query: string, viewerId?: string, limit = 20) {
@@ -37,6 +38,7 @@ export async function searchPosts(query: string, viewerId?: string, cursor?: str
   const where: Prisma.PostWhereInput = {
     content: { contains: q },
     repostOfId: null,
+    AND: [visiblePostsFilter(viewerId)],
     ...(hidden.length ? { authorId: { notIn: hidden } } : {}),
   };
 
@@ -60,6 +62,7 @@ export async function getHashtagPosts(tag: string, viewerId?: string, cursor?: s
   const items = await prisma.post.findMany({
     where: {
       hashtags: { some: { hashtag: { tag: normalised } } },
+      AND: [visiblePostsFilter(viewerId)],
       ...(hidden.length ? { authorId: { notIn: hidden } } : {}),
     },
     include: postInclude(viewerId),
@@ -77,7 +80,7 @@ export async function getTrends(limit = 10) {
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const grouped = await prisma.postHashtag.groupBy({
     by: ['hashtagId'],
-    where: { post: { createdAt: { gte: since } } },
+    where: { post: { createdAt: { gte: since }, communityId: null } },
     _count: { hashtagId: true },
     orderBy: { _count: { hashtagId: 'desc' } },
     take: limit,

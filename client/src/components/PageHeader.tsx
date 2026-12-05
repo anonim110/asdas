@@ -14,7 +14,7 @@ export function PageHeader({ title, subtitle, back, children, right }: Props) {
   const navigate = useNavigate();
 
   return (
-    <div className="safe-top sticky top-0 z-20 border-b border-stone-300 bg-[#f4f1e8] dark:border-white/10 dark:bg-[#11110f]">
+    <div className="page-header safe-top sticky top-0 z-20 border-b border-stone-300 bg-[#f4f1e8] dark:border-white/10 dark:bg-[#11110f]">
       <div className="flex min-h-14 items-center gap-3 px-4 py-2">
         {back && (
           <button type="button" onClick={() => navigate(-1)} className="icon-button" aria-label="Go back">

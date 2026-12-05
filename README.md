@@ -272,7 +272,22 @@ Base URL: `http://localhost:4000/api`
 Authenticate by passing the access token in the handshake `auth.token`.
 
 - Server → client: `notification:new`, `notification:count`, `dm:new`, `dm:typing`, `dm:read`, `post:counts`
-- Client → server: `post:subscribe`/`post:unsubscribe` (live counts), `dm:typing`, `dm:read`
+- Client → server: `post:subscribe`/`post:unsubscribe` (live counts), `dm:typing`, `dm:read`,
+  `presence:get` (subscribe to online status of specific users)
+- Calls — client → server: `call:invite`, `call:accept`, `call:reject`, `call:cancel`,
+  `call:end`, `call:signal` (SDP / ICE / in-call state), `call:resume`
+- Calls — server → client: `call:incoming`, `call:accepted`, `call:rejected`, `call:canceled`,
+  `call:ended`, `call:busy`, `call:answered-elsewhere`, `call:signal`
+
+### Voice & video calls
+1:1 WebRTC calls with the server acting as a signalling relay **and** call-state
+owner (one call per user, busy detection, ring timeout, hang-up when a participant
+drops off, signalling only relayed between the two participants).
+
+`GET /api/calls/ice` returns the STUN/TURN servers for a call. **STUN alone is not
+enough** for phones, mobile carriers and many office networks — run a TURN relay
+(e.g. coturn) and set `TURN_URLS` plus `TURN_SECRET` (or `TURN_USERNAME` /
+`TURN_CREDENTIAL`) in `server/.env`. See `server/.env.example`.
 
 ---
 
@@ -288,6 +303,15 @@ Authenticate by passing the access token in the handshake `auth.token`.
 - **Validation**: every endpoint validates input with zod (mirrored on the client).
 - **Rate limiting**: global limiter + stricter limiters on auth and write endpoints.
 - **Headers/CORS**: `helmet` security headers; CORS restricted to `CLIENT_URL`.
+- **Secrets**: in production the server refuses to start without strong
+  `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` (no built-in fallbacks).
+- **Private communities** are invite-only; their posts, replies, members and chat
+  are hidden from non-members everywhere (feeds, search, hashtags, profiles).
+- **Uploads**: the declared MIME type is checked against the file's magic bytes.
+- **Sessions**: refresh-token rotation tolerates concurrent refreshes (multi-tab)
+  without logging the user out, while later replays still revoke the session family.
+- **Account recovery**: reset-code guessing is throttled per account, and linking
+  Google to an unverified password account removes that password (pre-hijack defence).
 
 ---
 
@@ -351,3 +375,18 @@ automatically. Existing local files are left unchanged.
   dev). Wire up a provider (e.g. SES/Resend) in `auth.service.ts`.
 - The ranking algorithm in `feed.service.ts` is deliberately simple
   (engagement with time decay) and is a good place to iterate.
+
+## iPhone app (glass UI + IPA)
+
+On iPhone/iPad (Safari, home-screen PWA, or the native shell) the client switches on a
+translucent "liquid glass" theme: capsule buttons, a floating glass tab bar, frosted sheets
+and toasts (`html.ios` styles in `client/src/index.css`, detection in `client/src/lib/platform.ts`).
+Force it on/off for testing with `localStorage.glass = '1'` / `'0'`.
+
+The native app is a Capacitor wrapper (`client/capacitor.config.ts`) around the deployed site.
+GitHub Actions builds an **unsigned** IPA: *Actions → Build iOS IPA → Run workflow*
+(also runs on pushes to `main` / `improve/**`). The file is attached to the run (Artifacts)
+and to the rolling `ios-latest` pre-release. Install it with AltStore, Sideloadly or TrollStore,
+or re-sign it with your own Apple certificate. The app opens `MURMUR_URL`
+(default `https://murmur-social.onrender.com`), so UI changes reach the app once deployed.
+Note: Google sign-in is blocked by Google inside embedded web views; use email/password in the app.

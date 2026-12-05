@@ -138,6 +138,11 @@ export async function resetPassword(req: Request, res: Response) {
 }
 
 export async function changePassword(req: Request, res: Response) {
-  await authService.changePassword(req.userId!, req.body.currentPassword, req.body.newPassword);
+  await authService.changePassword(
+    req.userId!,
+    req.body.currentPassword,
+    req.body.newPassword,
+    req.cookies?.[REFRESH_COOKIE],
+  );
   res.json({ message: 'Password changed.' });
 }

@@ -43,3 +43,20 @@ export function emitToCommunity(communityId: string, event: string, payload: unk
   if (!io) return;
   io.to(communityRoom(communityId)).emit(event, payload);
 }
+
+// Presence updates are only pushed to sockets that asked about a given user.
+export function presenceRoom(userId: string): string {
+  return `presence:${userId}`;
+}
+
+// Safe lookup for code that may run before the socket layer exists.
+export function tryGetIO(): Server | null {
+  return io;
+}
+
+// Removes all of a user's live sockets from a community chat room (used when
+// they leave or lose access) so they stop receiving its messages immediately.
+export function removeUserFromCommunityRoom(userId: string, communityId: string) {
+  if (!io) return;
+  io.in(userRoom(userId)).socketsLeave(communityRoom(communityId));
+}

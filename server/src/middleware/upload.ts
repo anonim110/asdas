@@ -137,3 +137,62 @@ export async function serveStoredUpload(
   });
   res.send(Buffer.from(stored.data));
 }
+
+// ───────────── Content sniffing ─────────────
+// The browser-supplied MIME type is trivially spoofed, so after Multer has
+// accepted a file we also check its leading "magic bytes" really are what the
+// declared type claims. Anything else is rejected and removed from disk.
+const ascii = (b: Buffer, start: number, text: string) => b.length >= start + text.length && b.toString('latin1', start, start + text.length) === text;
+
+const SIGNATURES: Record<string, (b: Buffer) => boolean> = {
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  'image/gif': (b) => ascii(b, 0, 'GIF87a') || ascii(b, 0, 'GIF89a'),
+  'image/webp': (b) => ascii(b, 0, 'RIFF') && ascii(b, 8, 'WEBP'),
+  'video/mp4': (b) => ascii(b, 4, 'ftyp'),
+  'video/quicktime': (b) => ascii(b, 4, 'ftyp') || ascii(b, 4, 'moov') || ascii(b, 4, 'mdat') || ascii(b, 4, 'wide'),
+  'video/webm': (b) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3,
+  'audio/webm': (b) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3,
+  'audio/ogg': (b) => ascii(b, 0, 'OggS'),
+  'audio/mpeg': (b) => ascii(b, 0, 'ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0),
+  'audio/mp4': (b) => ascii(b, 4, 'ftyp'),
+  'audio/x-m4a': (b) => ascii(b, 4, 'ftyp'),
+  'audio/wav': (b) => ascii(b, 0, 'RIFF') && ascii(b, 8, 'WAVE'),
+};
+
+function collectFiles(req: Request): Express.Multer.File[] {
+  const out: Express.Multer.File[] = [];
+  if (req.file) out.push(req.file);
+  const files = req.files;
+  if (Array.isArray(files)) out.push(...files);
+  else if (files) for (const list of Object.values(files)) out.push(...list);
+  return out;
+}
+
+function headerOf(file: Express.Multer.File): Buffer {
+  if (file.buffer) return file.buffer.subarray(0, 16);
+  if (!file.path) return Buffer.alloc(0);
+  const fd = fs.openSync(file.path, 'r');
+  try {
+    const buf = Buffer.alloc(16);
+    const read = fs.readSync(fd, buf, 0, 16, 0);
+    return buf.subarray(0, read);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+// Place right after the Multer middleware on any route that accepts uploads.
+export function verifyUploads(req: Request, _res: Response, next: NextFunction) {
+  const files = collectFiles(req);
+  const bad = files.find((file) => {
+    const check = SIGNATURES[file.mimetype];
+    return !check || !check(headerOf(file));
+  });
+  if (!bad) return next();
+
+  for (const file of files) {
+    if (file.path) fs.rm(file.path, { force: true }, () => {});
+  }
+  next(new ApiError(400, 'The uploaded file does not match its declared type'));
+}

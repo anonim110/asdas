@@ -211,13 +211,15 @@ export function Layout() {
       <RightSidebar />
 
       {!isChatRoute && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-stone-300 bg-[#eeeae0] pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-white/10 dark:bg-[#0d0d0b]">
+        <nav className="mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-stone-300 bg-[#eeeae0] pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-white/10 dark:bg-[#0d0d0b]">
           {mobileItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `relative flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 text-[10px] font-bold ${
+                `mobile-nav-item relative flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 text-[10px] font-bold ${
+                  isActive ? 'is-active ' : ''
+                }${
                   isActive
                     ? 'border-brand text-stone-950 dark:text-white'
                     : 'border-transparent text-stone-500 dark:text-stone-500'
@@ -239,7 +241,7 @@ export function Layout() {
           <button
             type="button"
             onClick={() => setMobileMenu(true)}
-            className="flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-[10px] font-bold text-stone-500 dark:text-stone-500"
+            className="mobile-nav-item flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-[10px] font-bold text-stone-500 dark:text-stone-500"
             aria-label="Open account menu"
           >
             <Menu size={21} />
@@ -251,7 +253,7 @@ export function Layout() {
       {showMobileComposer && (
         <button
           onClick={() => setCompose(true)}
-          className="btn-primary fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] right-3 z-40 h-12 w-12 px-0 lg:hidden"
+          className="btn-primary mobile-fab fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] right-3 z-40 h-12 w-12 px-0 lg:hidden"
           aria-label="Create post"
         >
           <Feather size={20} />

@@ -3,7 +3,7 @@ import * as message from '../controllers/message.controller';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { upload } from '../middleware/upload';
+import { upload, verifyUploads } from '../middleware/upload';
 import { writeLimiter } from '../middleware/rateLimit';
 import {
   startConversationSchema,
@@ -28,6 +28,7 @@ router.post(
     { name: 'audio', maxCount: 1 },
     { name: 'videoNote', maxCount: 1 },
   ]),
+  verifyUploads,
   validate({ body: sendMessageSchema }),
   asyncHandler(message.sendMessage),
 );

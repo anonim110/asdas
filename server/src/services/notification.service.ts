@@ -3,6 +3,7 @@ import { prisma } from '../config/prisma';
 import { NotificationType } from '../types/enums';
 import { emitToUser } from '../sockets/io';
 import { authorSelect } from './serializers';
+import { isBlockedBetween } from './access';
 
 const notificationInclude = {
   actor: { select: authorSelect },
@@ -26,6 +27,8 @@ interface CreateArgs {
 // Self-notifications (acting on your own content) are skipped.
 export async function createNotification({ type, recipientId, actorId, postId }: CreateArgs) {
   if (recipientId === actorId) return null;
+  // Blocked users must not be able to ping each other with notifications.
+  if (await isBlockedBetween(recipientId, actorId)) return null;
 
   const notification = await prisma.notification.create({
     data: { type, recipientId, actorId, postId },

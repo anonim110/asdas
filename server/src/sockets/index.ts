@@ -3,8 +3,9 @@ import type { Server as HttpServer } from 'http';
 import { env } from '../config/env';
 import { prisma } from '../config/prisma';
 import { verifyAccessToken } from '../utils/jwt';
-import { setIO, userRoom } from './io';
+import { presenceRoom, setIO, userRoom } from './io';
 import { markConversationRead } from '../services/message.service';
+import { registerCallHandlers, handleCallParticipantDisconnect } from './calls';
 import {
   activityForUsers,
   addConnection,
@@ -14,12 +15,51 @@ import {
   setActivity,
 } from './presence';
 
+const MAX_WATCHED_USERS = 500;
+const PAIR_CACHE_MS = 60_000;
+
+// Short-lived cache of "may these two users interact?" answers so a burst of
+// typing events doesn't hit the database every keystroke.
+const pairCache = new Map<string, { ok: boolean; expires: number }>();
+
+async function canInteract(userId: string, otherId: string): Promise<boolean> {
+  const key = userId < otherId ? `${userId}|${otherId}` : `${otherId}|${userId}`;
+  const cached = pairCache.get(key);
+  const now = Date.now();
+  if (cached && cached.expires > now) return cached.ok;
+
+  const [userAId, userBId] = userId < otherId ? [userId, otherId] : [otherId, userId];
+  const [conversation, blocked] = await Promise.all([
+    prisma.conversation.findUnique({ where: { userAId_userBId: { userAId, userBId } }, select: { id: true } }),
+    prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: userId, blockedId: otherId },
+          { blockerId: otherId, blockedId: userId },
+        ],
+      },
+      select: { blockerId: true },
+    }),
+  ]).catch(() => [null, null] as const);
+
+  const ok = Boolean(conversation) && !blocked;
+  pairCache.set(key, { ok, expires: now + PAIR_CACHE_MS });
+  if (pairCache.size > 5000) {
+    for (const [k, v] of pairCache) if (v.expires < now) pairCache.delete(k);
+  }
+  return ok;
+}
+
 // Initialises Socket.io on top of the existing HTTP server.
 // Authentication: the client passes its access token via `auth.token` in the
 // handshake; we verify it and attach the user id to the socket.
 export function initSockets(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     cors: { origin: env.clientUrls, credentials: true },
+    // Signalling payloads are small; cap anything bigger.
+    maxHttpBufferSize: 128 * 1024,
+    pingInterval: 15_000,
+    pingTimeout: 20_000,
   });
 
   io.use((socket, next) => {
@@ -36,30 +76,57 @@ export function initSockets(httpServer: HttpServer): Server {
   io.on('connection', (socket) => {
     const userId = socket.data.userId as string;
     const joinedCommunities = new Set<string>();
+    const watchedUsers = new Set<string>();
     socket.join(userRoom(userId));
 
-    // Presence: announce online status on the first connection for this user.
+    // Presence: announce online status on the first connection for this user,
+    // but only to sockets that asked about them (never a global broadcast).
     if (addConnection(userId)) {
-      io.emit('presence:update', { userId, online: true });
+      io.to(presenceRoom(userId)).emit('presence:update', { userId, online: true });
     }
 
-    // Reply with the current online state for a set of user ids.
-    socket.on('presence:get', ({ userIds }: { userIds: string[] }) => {
-      const requested = Array.isArray(userIds) ? userIds.filter((id) => typeof id === 'string').slice(0, 200) : [];
-      const online = requested.filter(isOnline);
-      socket.emit('presence:state', { online, activities: activityForUsers(requested) });
+    // Subscribe to presence for a set of users and reply with who is online.
+    // Blocked users (either direction) are never revealed.
+    socket.on('presence:get', async (payload: { userIds?: unknown }) => {
+      const requested = Array.isArray(payload?.userIds)
+        ? (payload.userIds as unknown[]).filter((id): id is string => typeof id === 'string').slice(0, 200)
+        : [];
+      if (!requested.length) return;
+
+      const blocks = await prisma.block
+        .findMany({
+          where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+          select: { blockerId: true, blockedId: true },
+        })
+        .catch(() => []);
+      const hidden = new Set(blocks.flatMap((b) => [b.blockerId, b.blockedId]));
+      const visible = requested.filter((id) => !hidden.has(id));
+
+      for (const id of visible) {
+        if (watchedUsers.has(id)) continue;
+        if (watchedUsers.size >= MAX_WATCHED_USERS) {
+          const oldest = watchedUsers.values().next().value as string;
+          watchedUsers.delete(oldest);
+          socket.leave(presenceRoom(oldest));
+        }
+        watchedUsers.add(id);
+        socket.join(presenceRoom(id));
+      }
+
+      const online = visible.filter(isOnline);
+      socket.emit('presence:state', { requested: visible, online, activities: activityForUsers(online) });
     });
 
     socket.on('activity:set', ({ game }: { game?: string | null }) => {
       const normalized = typeof game === 'string' ? game.trim().slice(0, 60) : '';
       if (normalized) setActivity(userId, normalized, socket.id);
-      else clearActivity(userId, socket.id);
-      io.emit('activity:update', { userId, game: normalized || null });
+      else if (!clearActivity(userId, socket.id)) return;
+      io.to(presenceRoom(userId)).emit('activity:update', { userId, game: normalized || null });
     });
 
     // Subscribe/unsubscribe to live engagement counts for a specific post.
     socket.on('post:subscribe', ({ postId }: { postId: string }) => {
-      if (typeof postId === 'string') socket.join(`post:${postId}`);
+      if (typeof postId === 'string' && postId.length < 64) socket.join(`post:${postId}`);
     });
     socket.on('post:unsubscribe', ({ postId }: { postId: string }) => {
       if (typeof postId === 'string') socket.leave(`post:${postId}`);
@@ -91,78 +158,16 @@ export function initSockets(httpServer: HttpServer): Server {
       }
     });
 
-    // Typing indicator within a DM conversation.
-    socket.on('dm:typing', ({ toUserId }: { toUserId: string }) => {
-      if (typeof toUserId === 'string') {
-        io.to(userRoom(toUserId)).emit('dm:typing', { fromUserId: userId });
-      }
-    });
-
-    // ───────── 1:1 WebRTC calls: relay signalling between the two peers ─────────
-    // The server never sees media; it only forwards SDP offers/answers and ICE
-    // candidates between the caller and callee, tagging each with the sender id.
-    const relayCall =
-      (event: string) =>
-      (payload: { toUserId?: string } & Record<string, unknown>) => {
-        const { toUserId, ...rest } = payload || {};
-        if (typeof toUserId === 'string') {
-          io.to(userRoom(toUserId)).emit(event, { fromUserId: userId, ...rest });
-        }
-      };
-
-    socket.on('call:invite', async ({ toUserId, callType }: { toUserId: string; callType: string }) => {
+    // Typing indicator within a DM conversation — only between two people who
+    // actually have a conversation and haven't blocked each other.
+    socket.on('dm:typing', async ({ toUserId }: { toUserId: string }) => {
       if (typeof toUserId !== 'string' || toUserId === userId) return;
-      const [userAId, userBId] = userId < toUserId ? [userId, toUserId] : [toUserId, userId];
-      // Block check (either direction) — never connect blocked users.
-      const [blocked, conversation, caller] = await Promise.all([
-        prisma.block.findFirst({
-          where: {
-            OR: [
-              { blockerId: userId, blockedId: toUserId },
-              { blockerId: toUserId, blockedId: userId },
-            ],
-          },
-        }),
-        prisma.conversation.findUnique({
-          where: { userAId_userBId: { userAId, userBId } },
-          select: { id: true },
-        }),
-        prisma.user.findUnique({
-          where: { id: userId },
-          select: { id: true, username: true, displayName: true, avatarUrl: true, verified: true },
-        }),
-      ]).catch(() => [null, null, null] as const);
-
-      if (blocked || !conversation || !caller) {
-        socket.emit('call:rejected', { fromUserId: toUserId, reason: 'unavailable' });
-        return;
-      }
-      io.to(userRoom(toUserId)).emit('call:incoming', {
-        fromUserId: userId,
-        caller,
-        callType: callType === 'video' ? 'video' : 'audio',
-      });
+      if (!(await canInteract(userId, toUserId))) return;
+      io.to(userRoom(toUserId)).emit('dm:typing', { fromUserId: userId });
     });
 
-    socket.on('call:accept', (payload: { toUserId?: string } & Record<string, unknown>) => {
-      relayCall('call:accepted')(payload);
-      const { toUserId } = payload || {};
-      if (typeof toUserId === 'string') {
-        socket.to(userRoom(userId)).emit('call:answered-elsewhere', { fromUserId: toUserId });
-      }
-    });
-    socket.on('call:reject', (payload: { toUserId?: string } & Record<string, unknown>) => {
-      relayCall('call:rejected')(payload);
-      const { toUserId } = payload || {};
-      if (typeof toUserId === 'string') {
-        socket.to(userRoom(userId)).emit('call:canceled', { fromUserId: toUserId });
-      }
-    });
-    socket.on('call:cancel', relayCall('call:canceled'));
-    socket.on('call:end', relayCall('call:ended'));
-    socket.on('call:busy', relayCall('call:busy'));
-    // Carries { toUserId, data } where data is an SDP description or ICE candidate.
-    socket.on('call:signal', relayCall('call:signal'));
+    // 1:1 voice/video calls (state machine + signalling relay).
+    registerCallHandlers(io, socket, userId);
 
     // Mark a conversation as read; notifies the other participant.
     socket.on('dm:read', async ({ conversationId }: { conversationId: string }) => {
@@ -179,14 +184,15 @@ export function initSockets(httpServer: HttpServer): Server {
 
     socket.on('disconnect', async () => {
       if (clearActivity(userId, socket.id)) {
-        io.emit('activity:update', { userId, game: null });
+        io.to(presenceRoom(userId)).emit('activity:update', { userId, game: null });
       }
       // Presence: on the user's last disconnect, persist "last seen" and
       // broadcast that they went offline.
       if (removeConnection(userId)) {
         const lastSeenAt = new Date();
+        handleCallParticipantDisconnect(io, userId);
         await prisma.user.update({ where: { id: userId }, data: { lastSeenAt } }).catch(() => {});
-        io.emit('presence:update', { userId, online: false, lastSeenAt });
+        io.to(presenceRoom(userId)).emit('presence:update', { userId, online: false, lastSeenAt });
       }
     });
   });

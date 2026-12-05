@@ -6,6 +6,9 @@ import { Toaster } from './components/Toaster';
 import { primeAudioOnInteraction } from './lib/sound';
 import './lib/enhance';
 import './index.css';
+import { applyPlatformClasses } from './lib/platform';
+
+applyPlatformClasses();
 
 primeAudioOnInteraction();
 

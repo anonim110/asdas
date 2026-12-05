@@ -10,6 +10,34 @@ import {
 } from '../utils/jwt';
 import { assertLoginAllowed, recordLoginFailure, recordLoginSuccess } from '../utils/loginGuard';
 import { sendPasswordResetCode } from './mail.service';
+import { createAttemptGuard } from '../utils/attemptGuard';
+
+// A reset code has only 6 digits, so guessing must be throttled per ACCOUNT
+// (not just per IP — an attacker can rotate IPs).
+const resetGuessGuard = createAttemptGuard({
+  max: 10,
+  windowMs: 15 * 60 * 1000,
+  lockMs: 30 * 60 * 1000,
+  message: 'Too many incorrect codes. Please request a new code later.',
+});
+// Stops a single account from being flooded with reset emails.
+const resetRequestGuard = createAttemptGuard({
+  max: 5,
+  windowMs: 60 * 60 * 1000,
+  lockMs: 60 * 60 * 1000,
+  message: 'Too many reset requests. Please try again later.',
+});
+
+// Compared against when an account does not exist so that login takes the same
+// time either way (prevents username/email enumeration by response timing).
+const dummyHash: Promise<string> = hashPassword(crypto.randomBytes(16).toString('hex'));
+
+// Case-insensitive uniqueness check that works on both SQLite and PostgreSQL.
+async function usernameTaken(username: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "User" WHERE LOWER("username") = ${username.toLowerCase()} LIMIT 1`;
+  return rows.length > 0;
+}
 
 function refreshExpiry(): Date {
   return new Date(Date.now() + env.jwt.refreshTtlDays * 24 * 60 * 60 * 1000);
@@ -85,6 +113,8 @@ export async function register({ email, username, displayName, password }: Regis
     if (existing.email === normalisedEmail) throw ApiError.conflict('Email already in use');
     throw ApiError.conflict('Username already taken');
   }
+  // "Admin" and "admin" must not both exist (impersonation).
+  if (await usernameTaken(username)) throw ApiError.conflict('Username already taken');
 
   const passwordHash = await hashPassword(password);
   const user = await prisma.user.create({
@@ -105,6 +135,8 @@ export async function login(identifier: string, password: string, meta?: Session
     where: { OR: [{ email: value.toLowerCase() }, { username: value }] },
   });
   if (!user || !user.passwordHash) {
+    // Burn the same CPU time as a real check so timing doesn't reveal accounts.
+    await verifyPassword(password, await dummyHash).catch(() => false);
     recordLoginFailure(value, ip);
     // Identical message whether the account exists or uses Google, to avoid
     // leaking which usernames/emails are registered.
@@ -193,8 +225,7 @@ async function uniqueUsername(email: string) {
   for (let i = 0; i < 50; i += 1) {
     const suffix = i === 0 ? '' : String(i + 1);
     const candidate = `${base.slice(0, 20 - suffix.length)}${suffix}`;
-    const exists = await prisma.user.findUnique({ where: { username: candidate }, select: { id: true } });
-    if (!exists) return candidate;
+    if (!(await usernameTaken(candidate))) return candidate;
   }
   return `user_${generateRefreshToken().slice(0, 8)}`;
 }
@@ -209,12 +240,21 @@ export async function loginWithGoogle(code: string, meta?: SessionMeta) {
   });
 
   if (existing) {
+    // Pre-hijacking defence: password sign-up never verifies the e-mail, so
+    // someone could have registered THIS address (with a password they know)
+    // before its real owner showed up with Google. Google has now proven who
+    // owns the address, so drop any unverified password and every old session.
+    const takeOver = !existing.googleId && !existing.emailVerified && Boolean(existing.passwordHash);
+    if (takeOver) {
+      await prisma.refreshToken.deleteMany({ where: { userId: existing.id } });
+    }
     const user = await prisma.user.update({
       where: { id: existing.id },
       data: {
         googleId: existing.googleId ?? profile.sub,
         emailVerified: true,
         avatarUrl: existing.avatarUrl ?? profile.picture ?? null,
+        ...(takeOver ? { passwordHash: null } : {}),
       },
       select: meSelect,
     });
@@ -254,6 +294,11 @@ async function revokeFamily(sessionId: string) {
 // presented again, it means the token leaked and both the attacker and the
 // legitimate client hold copies — so we burn the entire family, forcing a new
 // login. Rotation + reuse detection sharply limits the value of a stolen token.
+// Two tabs (or a retried request) often present the same refresh token within
+// moments of each other. A replay inside this window is treated as that benign
+// race and simply gets a fresh token; only a LATER replay counts as theft.
+const REUSE_GRACE_MS = 20_000;
+
 export async function rotateRefresh(refreshToken: string, meta?: SessionMeta) {
   if (!refreshToken) throw ApiError.unauthorized('Missing refresh token');
   const tokenHash = hashToken(refreshToken);
@@ -261,13 +306,23 @@ export async function rotateRefresh(refreshToken: string, meta?: SessionMeta) {
 
   if (!stored) throw ApiError.unauthorized('Invalid or expired session');
 
-  // Replay of an already-revoked token → likely theft. Burn the family.
+  const sessionId = stored.sessionId ?? stored.id;
+  const issueNext = () =>
+    issueTokens(
+      stored.userId,
+      { userAgent: meta?.userAgent ?? stored.userAgent, ip: meta?.ip ?? stored.ip },
+      sessionId,
+    );
+
   if (stored.revokedAt) {
+    // Rotated moments ago → concurrent refresh from the same client; allow it.
+    if (Date.now() - stored.revokedAt.getTime() < REUSE_GRACE_MS && stored.expiresAt > new Date()) {
+      return issueNext();
+    }
+    // Replay of an already-revoked token → likely theft. Burn the family.
     if (stored.sessionId) await revokeFamily(stored.sessionId);
     throw ApiError.unauthorized('Session reuse detected — please sign in again');
   }
-
-  const sessionId = stored.sessionId ?? stored.id;
 
   if (stored.expiresAt < new Date()) {
     await prisma.refreshToken.update({
@@ -277,16 +332,14 @@ export async function rotateRefresh(refreshToken: string, meta?: SessionMeta) {
     throw ApiError.unauthorized('Invalid or expired session');
   }
 
-  // Rotate: soft-revoke the presented token, issue a new one in the same family.
-  await prisma.refreshToken.update({
-    where: { tokenHash },
+  // Rotate atomically: only one concurrent request can flip revokedAt from
+  // null, the loser falls into the grace path above on its next attempt.
+  const claimed = await prisma.refreshToken.updateMany({
+    where: { tokenHash, revokedAt: null },
     data: { sessionId, revokedAt: new Date() },
   });
-  return issueTokens(
-    stored.userId,
-    { userAgent: meta?.userAgent ?? stored.userAgent, ip: meta?.ip ?? stored.ip },
-    sessionId,
-  );
+  void claimed; // losing the race is fine: both callers get a fresh token
+  return issueNext();
 }
 
 // ─────────────────────── Active sessions ───────────────────────
@@ -397,6 +450,10 @@ export async function requestPasswordReset(identifier: string) {
     where: { OR: [{ email: value.toLowerCase() }, { username: value }] },
     select: { id: true, email: true, passwordHash: true },
   });
+  if (user) {
+    resetRequestGuard.assertAllowed(user.id);
+    resetRequestGuard.hit(user.id);
+  }
   // Always behave the same to avoid leaking which emails are registered.
   // Google-only accounts create a password from authenticated settings.
   if (!user?.passwordHash) return { code: null };
@@ -436,11 +493,14 @@ export async function resetPassword(identifier: string, code: string, newPasswor
   });
   if (!user) throw ApiError.badRequest('Invalid or expired reset code');
 
+  resetGuessGuard.assertAllowed(user.id);
   const tokenHash = resetCodeHash(user.id, code);
   const record = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
   if (!record || record.usedAt || record.expiresAt < new Date()) {
+    resetGuessGuard.hit(user.id);
     throw ApiError.badRequest('Invalid or expired reset code');
   }
+  resetGuessGuard.reset(user.id);
 
   const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction([
@@ -451,7 +511,12 @@ export async function resetPassword(identifier: string, code: string, newPasswor
   ]);
 }
 
-export async function changePassword(userId: string, currentPassword: string | undefined, newPassword: string) {
+export async function changePassword(
+  userId: string,
+  currentPassword: string | undefined,
+  newPassword: string,
+  currentRefreshToken?: string,
+) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw ApiError.notFound('User not found');
   if (user.passwordHash) {
@@ -461,4 +526,6 @@ export async function changePassword(userId: string, currentPassword: string | u
   }
   const passwordHash = await hashPassword(newPassword);
   await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+  // A new password signs every other device out (keeps this one logged in).
+  await revokeOtherSessions(userId, currentRefreshToken);
 }

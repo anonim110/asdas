@@ -45,14 +45,16 @@ export function Modal({ open, onClose, children, title }: Props) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-start sm:p-4 sm:pt-16 ${
+      className={`modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-start sm:p-4 sm:pt-16 ${
         closing ? 'animate-fade-out' : 'animate-fade-in'
       }`}
       onClick={onClose}
     >
       <div
-        className={`max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-md border border-stone-400 bg-[#fbf9f3] pb-[env(safe-area-inset-bottom)] shadow-[0_18px_42px_-24px_rgba(0,0,0,0.6)] sm:rounded-md sm:pb-0 dark:border-stone-700 dark:bg-[#1b1b17] ${
-          closing ? 'animate-modal-exit' : 'animate-modal-enter'
+        className={`modal-sheet max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-md border border-stone-400 bg-[#fbf9f3] pb-[env(safe-area-inset-bottom)] shadow-[0_18px_42px_-24px_rgba(0,0,0,0.6)] sm:rounded-md sm:pb-0 dark:border-stone-700 dark:bg-[#1b1b17] ${
+          closing
+            ? 'animate-sheet-down sm:animate-modal-exit'
+            : 'animate-sheet-up sm:animate-modal-enter'
         }`}
         onClick={(event) => event.stopPropagation()}
       >

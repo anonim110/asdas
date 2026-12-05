@@ -40,7 +40,7 @@ export async function feed(req: Request, res: Response) {
 
 export async function members(req: Request, res: Response) {
   const { cursor, limit } = req.query as { cursor?: string; limit?: number };
-  const result = await community.listMembers(req.params.slug, cursor, limit);
+  const result = await community.listMembers(req.params.slug, req.userId, cursor, limit);
   res.json(result);
 }
 

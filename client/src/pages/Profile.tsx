@@ -177,7 +177,7 @@ export function Profile() {
             </span>
           )}
 
-          {profile.link && (
+          {profile.link && /^https?:\/\//i.test(profile.link) && (
             <a
               href={profile.link}
               target="_blank"

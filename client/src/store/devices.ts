@@ -20,7 +20,7 @@ interface DeviceState {
   setCam: (id: string | null) => void;
   /** Enumerates the PC's audio/video inputs. Requests permission first so the
    *  OS reveals device labels (they're hidden until access is granted). */
-  refresh: () => Promise<void>;
+  refresh: (skipProbe?: boolean) => Promise<void>;
 }
 
 export const useDevices = create<DeviceState>((set) => ({
@@ -43,16 +43,20 @@ export const useDevices = create<DeviceState>((set) => ({
     set({ camId: id });
   },
 
-  refresh: async () => {
+  refresh: async (skipProbe = false) => {
     if (!navigator.mediaDevices?.enumerateDevices) return;
-    // Briefly open a stream so the browser exposes device labels, then release it.
-    try {
-      const probe = await requestUserMedia({ audio: true });
-      probe.getTracks().forEach((t) => t.stop());
-      set({ permission: 'granted', error: null, settingsKind: null });
-    } catch (error) {
-      const details = mediaErrorDetails(error);
-      set({ permission: 'denied', error: details.message, settingsKind: details.settingsKind });
+    // Briefly open a stream so the browser exposes device labels, then release
+    // it. Skipped mid-call: access is already granted there, and opening a
+    // second capture stream can disturb the live call on some systems.
+    if (!skipProbe) {
+      try {
+        const probe = await requestUserMedia({ audio: true });
+        probe.getTracks().forEach((t) => t.stop());
+        set({ permission: 'granted', error: null, settingsKind: null });
+      } catch (error) {
+        const details = mediaErrorDetails(error);
+        set({ permission: 'denied', error: details.message, settingsKind: details.settingsKind });
+      }
     }
     try {
       const all = await navigator.mediaDevices.enumerateDevices();

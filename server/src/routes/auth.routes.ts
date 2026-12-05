@@ -3,7 +3,7 @@ import * as auth from '../controllers/auth.controller';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { authLimiter } from '../middleware/rateLimit';
+import { authLimiter, refreshLimiter } from '../middleware/rateLimit';
 import {
   registerSchema,
   loginSchema,
@@ -18,7 +18,7 @@ router.get('/google', asyncHandler(auth.googleStart));
 router.get('/google/callback', asyncHandler(auth.googleCallback));
 router.post('/register', authLimiter, validate({ body: registerSchema }), asyncHandler(auth.register));
 router.post('/login', authLimiter, validate({ body: loginSchema }), asyncHandler(auth.login));
-router.post('/refresh', asyncHandler(auth.refresh));
+router.post('/refresh', refreshLimiter, asyncHandler(auth.refresh));
 router.post('/logout', asyncHandler(auth.logout));
 router.get('/me', requireAuth, asyncHandler(auth.me));
 router.get('/sessions', requireAuth, asyncHandler(auth.listSessions));

@@ -131,6 +131,20 @@ button {
     @apply relative transition-colors duration-150 hover:bg-[#f0ece2] active:bg-[#ebe6db] dark:hover:bg-white/[0.025] dark:active:bg-white/[0.04];
   }
 
+  /* Speaking indicator: --level (0..1) is written by useAudioLevel(). */
+  .call-level-ring {
+    transition: box-shadow 90ms linear, transform 90ms linear;
+    box-shadow:
+      0 0 0 calc(var(--level, 0) * 14px) rgba(196, 67, 54, 0.4),
+      0 0 calc(var(--level, 0) * 44px) rgba(196, 67, 54, 0.38);
+    transform: scale(calc(1 + var(--level, 0) * 0.05));
+  }
+
+  .call-level-dot {
+    transition: transform 90ms linear;
+    transform: scale(calc(1 + var(--level, 0) * 1.4));
+  }
+
   .mobile-safe-pad {
     padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
   }
@@ -144,11 +158,376 @@ button {
   }
 }
 
-/* Product simplification: calls and game invites are no longer part of the
-   primary Murmur experience. Keeping the dormant code temporarily avoids a
-   risky backend migration while removing these actions from the interface. */
-button[aria-label='Start voice call'],
-button[aria-label='Start video call'],
+/* Game invites are not part of the primary Murmur experience (voice/video
+   calls are visible again). */
 button[aria-label='Create game invite'] {
   display: none !important;
+}
+
+/* ==========================================================================
+   iPhone "Liquid Glass" theme.
+   Enabled by html.ios (iPhone/iPad UA, Capacitor shell, or localStorage.glass=1,
+   see lib/platform.ts). Everything below is scoped to html.ios, so desktop and
+   Android keep the flat Murmur look.
+   ========================================================================== */
+html.ios {
+  --glass-bg: rgba(255, 255, 255, 0.46);
+  --glass-bg-strong: rgba(255, 255, 255, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-edge: rgba(0, 0, 0, 0.06);
+  --glass-shadow: 0 8px 28px -10px rgba(60, 30, 20, 0.28), 0 2px 6px -2px rgba(60, 30, 20, 0.12);
+  --glass-hi: inset 0 1.5px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.5);
+  --glass-blur: blur(22px) saturate(185%);
+  --glass-tint: rgba(196, 67, 54, 0.82);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overscroll-behavior-y: none;
+}
+
+html.ios.dark {
+  --glass-bg: rgba(40, 38, 34, 0.45);
+  --glass-bg-strong: rgba(32, 31, 28, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-edge: rgba(255, 255, 255, 0.05);
+  --glass-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+  --glass-hi: inset 0 1.5px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  --glass-tint: rgba(214, 78, 64, 0.85);
+}
+
+/* Soft colour blobs so the glass has something to refract. */
+html.ios body {
+  background-color: #eeeae0;
+  background-image: radial-gradient(60vmax 60vmax at 8% -6%, rgba(196, 67, 54, 0.26), transparent 62%),
+    radial-gradient(55vmax 55vmax at 105% 28%, rgba(224, 160, 110, 0.3), transparent 60%),
+    radial-gradient(60vmax 60vmax at 20% 112%, rgba(120, 140, 200, 0.22), transparent 62%);
+  background-attachment: fixed;
+}
+
+html.ios.dark body {
+  background-color: #0d0d0b;
+  background-image: radial-gradient(60vmax 60vmax at 8% -6%, rgba(196, 67, 54, 0.3), transparent 62%),
+    radial-gradient(55vmax 55vmax at 105% 28%, rgba(150, 90, 60, 0.22), transparent 60%),
+    radial-gradient(60vmax 60vmax at 20% 112%, rgba(70, 90, 160, 0.26), transparent 62%);
+}
+
+/* Main column becomes see-through so the blobs show behind content. */
+html.ios main {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+/* Feed cards: soft separators instead of hard lines. */
+html.ios .card {
+  border-color: var(--glass-edge);
+}
+
+html.ios .post-card:active {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+html.ios.dark .post-card:active {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ---- Buttons: glass capsules ------------------------------------------- */
+html.ios .btn-primary,
+html.ios .btn-outline,
+html.ios .icon-button {
+  border-radius: 9999px;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  transition: transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 0.2s ease, background-color 0.2s ease,
+    color 0.2s ease, opacity 0.2s ease;
+  will-change: transform;
+}
+
+html.ios .btn-primary {
+  color: #fff;
+  border: 0.5px solid rgba(255, 255, 255, 0.55);
+  background-color: var(--glass-tint);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.04) 46%, rgba(0, 0, 0, 0.1) 100%);
+  box-shadow: var(--glass-hi), 0 8px 20px -8px rgba(196, 67, 54, 0.7), 0 2px 4px rgba(120, 30, 20, 0.25);
+  text-shadow: 0 1px 1px rgba(100, 20, 10, 0.3);
+}
+
+html.ios .btn-primary:hover {
+  background-color: var(--glass-tint);
+}
+
+html.ios .btn-outline {
+  color: inherit;
+  border: 0.5px solid var(--glass-border);
+  background-color: var(--glass-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
+  box-shadow: var(--glass-hi), var(--glass-shadow);
+}
+
+html.ios .btn-outline:hover {
+  color: inherit;
+  border-color: var(--glass-border);
+  background-color: var(--glass-bg-strong);
+}
+
+html.ios.dark .btn-outline:hover {
+  color: inherit;
+  background-color: var(--glass-bg-strong);
+}
+
+html.ios .icon-button {
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  border: 0.5px solid transparent;
+  color: inherit;
+  opacity: 0.85;
+}
+
+html.ios .icon-button:hover {
+  color: inherit;
+}
+
+html.ios .icon-button:active {
+  opacity: 1;
+  border-color: var(--glass-border);
+  background-color: var(--glass-bg);
+  box-shadow: var(--glass-hi);
+}
+
+/* Header back/close buttons read as small glass discs. */
+html.ios .page-header .icon-button,
+html.ios .modal-sheet .icon-button {
+  border-color: var(--glass-border);
+  background-color: var(--glass-bg);
+  box-shadow: var(--glass-hi), 0 4px 10px -6px rgba(0, 0, 0, 0.3);
+  opacity: 1;
+}
+
+/* Press feedback: squish like a physical glass bead. */
+html.ios .btn-primary:active:not(:disabled),
+html.ios .btn-outline:active:not(:disabled),
+html.ios .icon-button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+html.ios .btn-primary:active:not(:disabled) {
+  box-shadow: var(--glass-hi), 0 3px 8px -4px rgba(196, 67, 54, 0.7);
+}
+
+/* Any other rounded <button> used in the UI (follow/pills/tabs) gets the glass edge too. */
+html.ios button.rounded-full:not(.icon-button):not(.btn-primary):not(.btn-outline) {
+  transition: transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+html.ios button.rounded-full:active {
+  transform: scale(0.95);
+}
+
+/* ---- Surfaces ------------------------------------------------------------ */
+html.ios .glass,
+html.ios .glass-strong,
+html.ios .panel {
+  border: 0.5px solid var(--glass-border);
+  border-radius: 1.5rem;
+  background-color: var(--glass-bg-strong);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-hi), var(--glass-shadow);
+}
+
+html.ios .glass-bar,
+html.ios .page-header {
+  border-bottom: 0.5px solid var(--glass-edge);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.3);
+}
+
+html.ios .page-header {
+  background-color: var(--glass-bg-strong) !important;
+}
+
+/* ---- Inputs ------------------------------------------------------------- */
+html.ios .input {
+  border-radius: 1.25rem;
+  border: 0.5px solid var(--glass-border);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08), var(--glass-hi);
+  font-size: 16px; /* prevents iOS zoom-on-focus */
+}
+
+html.ios .input:focus {
+  border-color: rgba(196, 67, 54, 0.7);
+  box-shadow: 0 0 0 3px rgba(196, 67, 54, 0.22), var(--glass-hi);
+}
+
+html.ios .search-field {
+  border: 0.5px solid var(--glass-border);
+  border-radius: 9999px;
+  padding-inline: 1rem;
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-hi);
+}
+
+html.ios .search-field:focus-within {
+  border-color: rgba(196, 67, 54, 0.7);
+  box-shadow: 0 0 0 3px rgba(196, 67, 54, 0.2), var(--glass-hi);
+}
+
+html.ios input,
+html.ios textarea,
+html.ios select {
+  font-size: max(16px, 1em);
+}
+
+/* ---- Floating bottom navigation ----------------------------------------- */
+html.ios .mobile-nav {
+  inset-inline: 0.75rem;
+  bottom: calc(env(safe-area-inset-bottom) * 0.55 + 0.5rem);
+  padding: 0.3rem;
+  gap: 0.15rem;
+  border: 0.5px solid var(--glass-border);
+  border-radius: 2rem;
+  background-color: var(--glass-bg) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.02));
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  backdrop-filter: blur(26px) saturate(190%);
+  box-shadow: var(--glass-hi), 0 14px 36px -12px rgba(50, 25, 15, 0.45), 0 3px 8px -2px rgba(50, 25, 15, 0.15);
+  animation: glass-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+html.ios .mobile-nav-item {
+  min-height: 3.1rem;
+  border-top-width: 0;
+  border-radius: 1.6rem;
+  position: relative;
+  transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1), background-color 0.25s ease, color 0.2s ease;
+}
+
+html.ios .mobile-nav-item:active {
+  transform: scale(0.92);
+}
+
+html.ios .mobile-nav-item.is-active {
+  color: #c44336;
+  background-color: rgba(255, 255, 255, 0.55);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05));
+  box-shadow: var(--glass-hi), 0 4px 12px -6px rgba(0, 0, 0, 0.35);
+  animation: glass-pop 0.34s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+html.ios.dark .mobile-nav-item.is-active {
+  color: #ff8a7a;
+  background-color: rgba(255, 255, 255, 0.14);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0));
+}
+
+html.ios .mobile-content-pad {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 6rem);
+}
+
+html.ios .mobile-fab {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) * 0.55 + 5.4rem);
+  right: 1rem;
+  height: 3.5rem;
+  width: 3.5rem;
+  animation: glass-rise 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.08s both;
+}
+
+/* ---- Modals / sheets / toasts ------------------------------------------- */
+html.ios .modal-backdrop {
+  background-color: rgba(20, 12, 10, 0.32);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+html.ios .modal-sheet {
+  border: 0.5px solid var(--glass-border);
+  border-radius: 2rem 2rem 0 0;
+  background-color: var(--glass-bg-strong) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0));
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  backdrop-filter: blur(30px) saturate(190%);
+  box-shadow: var(--glass-hi), 0 -12px 40px -16px rgba(0, 0, 0, 0.45);
+}
+
+@media (min-width: 640px) {
+  html.ios .modal-sheet {
+    border-radius: 2rem;
+  }
+}
+
+/* Grabber pill on top of bottom sheets. */
+html.ios .modal-sheet::before {
+  content: '';
+  display: block;
+  width: 2.4rem;
+  height: 0.28rem;
+  margin: 0.5rem auto 0;
+  border-radius: 9999px;
+  background: rgba(120, 110, 100, 0.4);
+}
+
+html.ios .toast-card {
+  border: 0.5px solid var(--glass-border);
+  border-radius: 1.5rem;
+  background-color: var(--glass-bg-strong) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-hi), var(--glass-shadow);
+}
+
+html.ios .toast-card > span[aria-hidden='true']:first-of-type {
+  display: none;
+}
+
+/* Incoming/active call screen controls are already circular; add the glass sheen. */
+html.ios button.rounded-full[aria-label],
+html.ios .call-btn {
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+
+@keyframes glass-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes glass-pop {
+  0% {
+    transform: scale(0.88);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Browsers without backdrop-filter get a more opaque surface instead of a washed-out one. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.ios {
+    --glass-bg: rgba(250, 247, 240, 0.92);
+    --glass-bg-strong: rgba(250, 247, 240, 0.97);
+  }
+  html.ios.dark {
+    --glass-bg: rgba(30, 29, 26, 0.94);
+    --glass-bg-strong: rgba(28, 27, 24, 0.98);
+  }
+}
+
+html.ios [class*='bg-[#f7f4ec]'],
+html.ios [class*='bg-[#f4f1e8]']:not(.page-header) {
+  background-color: transparent !important;
 }

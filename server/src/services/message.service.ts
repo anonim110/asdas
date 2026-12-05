@@ -153,16 +153,20 @@ export async function listConversations(userId: string) {
     },
   });
 
-  // Compute unread counts (messages sent by the other user, not yet read).
-  const withUnread = await Promise.all(
-    conversations.map(async (c) => {
-      const unread = await prisma.message.count({
-        where: { conversationId: c.id, senderId: { not: userId }, readAt: null },
-      });
-      return shapeConversation({ ...c, _unread: unread }, userId);
-    }),
-  );
-  return withUnread;
+  // One grouped query for every unread count instead of one query per chat.
+  const unreadRows = conversations.length
+    ? await prisma.message.groupBy({
+        by: ['conversationId'],
+        where: {
+          conversationId: { in: conversations.map((c) => c.id) },
+          senderId: { not: userId },
+          readAt: null,
+        },
+        _count: { _all: true },
+      })
+    : [];
+  const unreadById = new Map(unreadRows.map((r) => [r.conversationId, r._count._all]));
+  return conversations.map((c) => shapeConversation({ ...c, _unread: unreadById.get(c.id) ?? 0 }, userId));
 }
 
 // Fetches a single conversation's metadata for a participant. Lets the client

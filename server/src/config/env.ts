@@ -30,17 +30,24 @@ if (cloudinaryValues.some(Boolean) && !cloudinaryValues.every(Boolean)) {
   );
 }
 
-function required(name: string, fallback?: string): string {
-  const value = process.env[name] ?? fallback;
-  if (value === undefined) {
-    throw new Error(`Missing required environment variable: ${name}`);
+const isProd = process.env.NODE_ENV === 'production';
+
+// In production the JWT secrets MUST be provided and strong. Falling back to
+// the well-known development defaults would let anyone forge access tokens.
+function jwtSecret(name: string, devFallback: string): string {
+  const value = process.env[name];
+  if (isProd) {
+    if (!value || value.length < 32 || /^(dev-|change-me)/i.test(value)) {
+      throw new Error(`${name} must be set to a random string of at least 32 characters in production`);
+    }
+    return value;
   }
-  return value;
+  return value ?? devFallback;
 }
 
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
-  isProd: process.env.NODE_ENV === 'production',
+  isProd,
   // Desktop (Electron) mode: the API and the renderer share the same
   // http://localhost origin, so cookies must stay non-secure/Lax and the
   // CSP must not upgrade requests to https. Set DESKTOP=1 when launched by
@@ -52,8 +59,8 @@ export const env = {
   clientUrls,
 
   jwt: {
-    accessSecret: required('JWT_ACCESS_SECRET', 'dev-access-secret'),
-    refreshSecret: required('JWT_REFRESH_SECRET', 'dev-refresh-secret'),
+    accessSecret: jwtSecret('JWT_ACCESS_SECRET', 'dev-access-secret'),
+    refreshSecret: jwtSecret('JWT_REFRESH_SECRET', 'dev-refresh-secret'),
     accessTtl: process.env.ACCESS_TOKEN_TTL ?? '15m',
     refreshTtlDays: Number(process.env.REFRESH_TOKEN_TTL_DAYS ?? 30),
   },
@@ -74,6 +81,21 @@ export const env = {
     user: process.env.SMTP_USER ?? '',
     pass: (process.env.SMTP_PASS ?? '').replace(/\s+/g, ''),
     from: process.env.MAIL_FROM ?? process.env.SMTP_USER ?? '',
+  },
+
+  // WebRTC relay used by voice/video calls. STUN alone cannot connect peers
+  // behind symmetric NATs / mobile carriers, so a TURN server is what makes
+  // calls reliable. Either give a static username/credential, or a shared
+  // secret (coturn `use-auth-secret`) to hand out short-lived credentials.
+  turn: {
+    urls: (process.env.TURN_URLS ?? process.env.TURN_URL ?? '')
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean),
+    username: process.env.TURN_USERNAME ?? '',
+    credential: process.env.TURN_CREDENTIAL ?? '',
+    secret: process.env.TURN_SECRET ?? '',
+    ttlSeconds: Number(process.env.TURN_TTL_SECONDS ?? 6 * 60 * 60),
   },
 
   upload: {

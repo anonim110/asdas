@@ -26,3 +26,13 @@ export const writeLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: { message: 'You are doing that too often.' } },
 });
+
+// Token refresh is called by every tab on startup / expiry, so it gets a
+// roomier budget than login — but still bounded.
+export const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { message: 'Too many refresh attempts.' } },
+});

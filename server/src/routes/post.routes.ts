@@ -3,7 +3,7 @@ import * as post from '../controllers/post.controller';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth, optionalAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { upload } from '../middleware/upload';
+import { upload, verifyUploads } from '../middleware/upload';
 import { writeLimiter } from '../middleware/rateLimit';
 import { createPostSchema, updatePostSchema, cursorQuerySchema, votePollSchema } from '../validators/schemas';
 
@@ -15,6 +15,7 @@ router.post(
   requireAuth,
   writeLimiter,
   upload.array('media', 4),
+  verifyUploads,
   validate({ body: createPostSchema }),
   asyncHandler(post.create),
 );

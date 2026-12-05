@@ -1,0 +1,147 @@
+name: Build iOS IPA
+
+# Builds an UNSIGNED Murmur.ipa (iPhone app, Capacitor shell around the web app
+# with the glass UI). Install it with AltStore / Sideloadly / TrollStore, or sign
+# it with your own certificate. Download from the run's Artifacts or from the
+# rolling "ios-latest" pre-release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      murmur_url:
+        description: 'URL of the deployed Murmur site the app should open'
+        required: false
+        default: 'https://murmur-social.onrender.com'
+      bundle_id:
+        description: 'Bundle identifier (change if your sideload tool needs a unique one)'
+        required: false
+        default: 'app.murmur.social'
+  push:
+    branches: [main, 'improve/**']
+    paths:
+      - 'client/**'
+      - '.github/workflows/build-ios.yml'
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      MURMUR_URL: ${{ inputs.murmur_url || 'https://murmur-social.onrender.com' }}
+      MURMUR_BUNDLE_ID: ${{ inputs.bundle_id || 'app.murmur.social' }}
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          node -v
+          pod --version || true
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+
+      - name: Build web app (fallback bundle)
+        run: npm run build
+
+      - name: Add iOS platform
+        run: npx cap add ios
+
+      - name: App icon
+        run: |
+          set -e
+          ICON_DIR=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          mkdir -p "$ICON_DIR"
+          cp ios-resources/AppIcon-1024.png "$ICON_DIR/AppIcon-512@2x.png"
+          cat > "$ICON_DIR/Contents.json" <<'JSON'
+          {
+            "images": [
+              { "filename": "AppIcon-512@2x.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" }
+            ],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          JSON
+
+      - name: Patch Info.plist (camera, microphone, display name)
+        run: |
+          set -e
+          PLIST=ios/App/App/Info.plist
+          add() { /usr/libexec/PlistBuddy -c "Delete :$1" "$PLIST" 2>/dev/null || true; /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$PLIST"; }
+          add NSCameraUsageDescription "Murmur uses the camera for video calls, stories and photos."
+          add NSMicrophoneUsageDescription "Murmur uses the microphone for voice and video calls and voice messages."
+          add NSPhotoLibraryUsageDescription "Murmur lets you attach photos and videos to posts and messages."
+          add CFBundleDisplayName "Murmur"
+          /usr/libexec/PlistBuddy -c "Delete :ITSAppUsesNonExemptEncryption" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
+          plutil -lint "$PLIST"
+
+      - name: Sync Capacitor
+        run: npx cap sync ios
+
+      - name: Archive (unsigned)
+        run: |
+          set -eo pipefail
+          cd ios/App
+          mkdir -p build
+          if [ -d App.xcworkspace ]; then TARGET=(-workspace App.xcworkspace); else TARGET=(-project App.xcodeproj); fi
+          xcodebuild archive "${TARGET[@]}" \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/App.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            PRODUCT_BUNDLE_IDENTIFIER="$MURMUR_BUNDLE_ID" \
+            | tee build/xcodebuild.log | tail -n 40 || { tail -n 120 build/xcodebuild.log 2>/dev/null; exit 1; }
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP=$(find ios/App/build/App.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$APP"
+          rm -rf ipa && mkdir -p ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry Murmur.ipa Payload && rm -rf Payload)
+          ls -lh ipa/Murmur.ipa
+          unzip -l ipa/Murmur.ipa | head -n 15
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Murmur-ipa
+          path: client/ipa/Murmur.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish rolling release (ios-latest)
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/improve/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          gh release delete ios-latest --cleanup-tag --yes || true
+          gh release create ios-latest client/ipa/Murmur.ipa \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Murmur iOS (unsigned IPA)" \
+            --notes "Unsigned IPA built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Opens ${MURMUR_URL}. Install with AltStore, Sideloadly or TrollStore (or re-sign it with your own certificate)."

@@ -4,7 +4,7 @@ import * as feed from '../controllers/feed.controller';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth, optionalAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { upload } from '../middleware/upload';
+import { upload, verifyUploads } from '../middleware/upload';
 import { updateProfileSchema, profileTabQuerySchema, cursorQuerySchema } from '../validators/schemas';
 
 const router = Router();
@@ -17,6 +17,7 @@ router.patch(
     { name: 'avatar', maxCount: 1 },
     { name: 'banner', maxCount: 1 },
   ]),
+  verifyUploads,
   validate({ body: updateProfileSchema }),
   asyncHandler(user.updateProfile),
 );

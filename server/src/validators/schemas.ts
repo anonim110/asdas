@@ -47,7 +47,18 @@ const emptyToNull = (v: unknown) => (v === '' ? null : v);
 export const updateProfileSchema = z.object({
   displayName: z.string().min(1).max(50).optional(),
   bio: z.preprocess(emptyToNull, z.string().max(160).nullable().optional()),
-  link: z.preprocess(emptyToNull, z.string().url('Must be a valid URL').max(200).nullable().optional()),
+  // Only http(s) links: `z.string().url()` also accepts javascript: / data: URLs,
+  // which would become a stored-XSS vector once rendered as an <a href>.
+  link: z.preprocess(
+    emptyToNull,
+    z
+      .string()
+      .url('Must be a valid URL')
+      .max(200)
+      .refine((v) => /^https?:\/\//i.test(v), 'Link must start with http:// or https://')
+      .nullable()
+      .optional(),
+  ),
   location: z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
   gameStatus: z.preprocess(emptyToNull, z.string().max(60).nullable().optional()),
 });
