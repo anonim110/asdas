@@ -500,7 +500,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
     : messages;
 
   return (
-    <div className="relative flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden">
+    <div className="murmur-chat relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
       <div className="glass-bar safe-top z-10 flex min-h-16 shrink-0 items-center gap-2 px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
         <Link to="/messages" className="-ml-1 icon-button md:hidden" aria-label="Back to conversations">
           <ArrowLeft size={20} />
@@ -579,7 +579,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
           // "Jump to latest" appears once the user scrolls up a screenful.
           setShowJump(el.scrollHeight - el.scrollTop - el.clientHeight > 400);
         }}
-        className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
+        className="murmur-chat-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
       >
         {nextCursor && (
           <button onClick={loadOlder} className="mx-auto mb-4 block rounded-full px-4 py-2 text-sm font-bold text-brand hover:bg-violet-50 dark:hover:bg-white/[0.06]">
@@ -625,11 +625,11 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
               ref={(el) => {
                 messageRefs.current[m.id] = el;
               }}
-              className={`group mb-2 flex animate-message-in flex-col rounded-2xl transition-colors duration-500 ${
+              className={`murmur-message-row group mb-2 flex animate-message-in flex-col rounded-2xl transition-colors duration-500 ${
                 highlightId === m.id ? 'bg-brand/10' : ''
               } ${mine ? 'origin-bottom-right items-end' : 'origin-bottom-left items-start'}`}
             >
-              <div className={`flex max-w-[88%] items-center gap-1 sm:max-w-[80%] ${mine ? 'flex-row-reverse' : 'flex-row'}`}>
+              <div className={`flex min-w-0 max-w-[94%] items-center gap-1 sm:max-w-[80%] ${mine ? 'flex-row-reverse' : 'flex-row'}`}>
                 <div
                   className={`overflow-hidden rounded-3xl px-1 py-1 shadow-sm ${
                     deleted

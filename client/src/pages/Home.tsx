@@ -15,13 +15,13 @@ export function Home() {
   return (
     <div>
       <PageHeader title={t('navHome')}>
-        <div className="flex gap-6 px-4">
+        <div className="murmur-tabs flex gap-6 px-4">
           <TabButton active={tab === 'foryou'} onClick={() => setTab('foryou')} label={t('forYou')} />
           <TabButton active={tab === 'following'} onClick={() => setTab('following')} label={t('followingTab')} />
         </div>
       </PageHeader>
 
-      <section className="border-b border-stone-300 bg-[#f7f4ec] px-4 py-4 dark:border-white/10 dark:bg-[#151512]">
+      <section className="murmur-composer border-b border-stone-300 bg-[#f7f4ec] px-4 py-4 dark:border-white/10 dark:bg-[#151512]">
         <PostComposer />
       </section>
 
@@ -61,14 +61,15 @@ function TabButton({ active, onClick, label }: { active: boolean; onClick: () =>
   return (
     <button
       onClick={onClick}
-      className={`relative py-3 text-sm font-extrabold uppercase tracking-[0.08em] transition-colors ${
+      aria-pressed={active}
+      className={`murmur-tab relative py-3 text-sm font-extrabold tracking-normal transition-colors ${
         active
           ? 'text-stone-950 dark:text-stone-50'
           : 'text-stone-500 hover:text-stone-900 dark:text-stone-500 dark:hover:text-stone-200'
       }`}
     >
       {label}
-      {active && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-brand" />}
+
     </button>
   );
 }

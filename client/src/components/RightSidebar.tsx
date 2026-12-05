@@ -28,13 +28,13 @@ export function RightSidebar() {
   });
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[350px] shrink-0 overflow-y-auto bg-[#eeeae0] px-6 py-5 lg:block dark:bg-[#0d0d0b]">
+    <aside className="murmur-sidebar sticky top-0 hidden h-dvh w-[320px] shrink-0 overflow-y-auto bg-[#eeeae0] px-4 py-5 xl:block dark:bg-[#0d0d0b]">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (q.trim()) navigate(`/search?q=${encodeURIComponent(q.trim())}`);
         }}
-        className="sticky top-0 z-10 bg-[#eeeae0] pb-5 dark:bg-[#0d0d0b]"
+        className="sticky top-0 z-10 bg-[#eeeae0] pb-3 dark:bg-[#0d0d0b]"
       >
         <div className="search-field">
           <Search size={17} className="text-stone-500" />

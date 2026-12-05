@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Arial', 'Helvetica Neue', ...defaultTheme.fontFamily.sans],
+        sans: ['Manrope Variable', 'Arial', 'Helvetica Neue', ...defaultTheme.fontFamily.sans],
       },
       colors: {
         brand: {
@@ -31,11 +31,11 @@ export default {
           '100%': { opacity: '1' },
         },
         'page-enter': {
-          '0%': { opacity: '0', transform: 'translateY(3px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
         },
         'feed-enter': {
-          '0%': { opacity: '0', transform: 'translateY(3px)' },
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
         'avatar-reveal': {
@@ -47,7 +47,7 @@ export default {
           '100%': { transform: 'scale(1)' },
         },
         'modal-enter': {
-          '0%': { opacity: '0', transform: 'translateY(10px)' },
+          '0%': { opacity: '0', transform: 'translateY(22px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
         'slide-up': {
@@ -107,24 +107,24 @@ export default {
       },
       animation: {
         'fade-in': 'fade-in 0.2s ease-out',
-        'page-enter': 'page-enter 0.16s ease-out',
-        'feed-enter': 'feed-enter 0.2s ease-out both',
+        'page-enter': 'page-enter 0.22s ease-out',
+        'feed-enter': 'feed-enter 0.3s cubic-bezier(.22,1,.36,1) backwards',
         'avatar-reveal': 'avatar-reveal 0.16s ease-out',
         'nav-pop': 'nav-pop 0.16s ease-out',
-        'modal-enter': 'modal-enter 0.18s ease-out',
+        'modal-enter': 'modal-enter 0.3s cubic-bezier(.22,1,.36,1)',
         'slide-up': 'slide-up 0.2s ease-out',
         'scale-in': 'scale-in 0.15s ease-out',
         pop: 'pop 0.28s ease-out',
         'toast-in': 'toast-in 0.2s ease-out',
         'heart-burst': 'heart-burst 0.45s ease-out forwards',
-        'message-in': 'message-in 0.16s ease-out both',
+        'message-in': 'message-in 0.24s cubic-bezier(.22,1,.36,1) backwards',
         'story-in': 'story-in 0.18s ease-out both',
         'typing-dot': 'typing-dot 1.2s ease-in-out infinite',
         'bar-grow': 'bar-grow 0.55s ease-out both',
         'like-particle': 'like-particle 0.5s ease-out forwards',
         'ring-spin': 'ring-spin 5s linear infinite',
-        'fade-out': 'fade-out 0.14s ease-in forwards',
-        'modal-exit': 'modal-exit 0.14s ease-in forwards',
+        'fade-out': 'fade-out 0.18s ease-in forwards',
+        'modal-exit': 'modal-exit 0.18s ease-in forwards',
       },
     },
   },
