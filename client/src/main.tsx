@@ -5,6 +5,7 @@ import App from './App';
 import { Toaster } from './components/Toaster';
 import { primeAudioOnInteraction } from './lib/sound';
 import './lib/enhance';
+import '@fontsource-variable/manrope';
 import './index.css';
 
 primeAudioOnInteraction();

@@ -100,17 +100,17 @@ export function Layout() {
   );
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[1320px] overflow-x-clip">
+    <div className="murmur-shell mx-auto flex min-h-dvh w-full min-w-0 max-w-[1440px]">
       <RealtimeBridge />
 
-      <header className="sticky top-0 hidden h-screen w-[78px] shrink-0 flex-col justify-between border-r border-stone-300 bg-[#eeeae0] px-2 py-4 dark:border-white/10 dark:bg-[#0d0d0b] lg:flex xl:w-[248px] xl:px-4">
+      <header className="murmur-rail sticky top-0 hidden h-screen w-[84px] shrink-0 flex-col justify-between border-r border-stone-300 bg-[#eeeae0] px-2 py-4 dark:border-white/10 dark:bg-[#0d0d0b] lg:flex xl:w-[248px] xl:px-4">
         <div>
           <NavLink
             to="/home"
             className="mb-5 flex h-11 items-center gap-3 px-2 text-stone-950 dark:text-stone-50"
             aria-label="Murmur home"
           >
-            <span className="flex h-8 w-8 items-center justify-center bg-brand text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white shadow-soft">
               <Feather size={18} strokeWidth={2.4} />
             </span>
             <span className="hidden text-2xl font-black tracking-[-0.055em] xl:inline">Murmur</span>
@@ -122,7 +122,7 @@ export function Layout() {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `group relative flex min-h-12 items-center gap-3 border-l-2 px-3 py-2.5 text-[15px] transition-colors xl:w-full ${
+                  `murmur-nav-item group relative flex min-h-12 items-center gap-3 border-l-2 px-3 py-2.5 text-[15px] transition-colors xl:w-full ${
                     isActive
                       ? 'border-brand font-black text-stone-950 dark:text-white'
                       : 'border-transparent font-semibold text-stone-600 hover:border-stone-400 hover:text-stone-950 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-white'
@@ -132,7 +132,7 @@ export function Layout() {
                 <span className="relative shrink-0">
                   <item.icon size={22} strokeWidth={2.1} />
                   {!!item.badge && item.badge > 0 && (
-                    <span className="absolute -right-2 -top-2 min-w-[17px] bg-brand px-1 text-center text-[10px] font-black leading-[17px] text-white">
+                    <span className="absolute -right-2 -top-2 min-w-[17px] rounded-full bg-brand px-1 text-center text-[10px] font-black leading-[17px] text-white">
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   )}
@@ -144,7 +144,7 @@ export function Layout() {
             <button
               type="button"
               onClick={() => setQuickSearch(true)}
-              className="flex min-h-12 items-center gap-3 border-l-2 border-transparent px-3 py-2.5 text-[15px] font-semibold text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-950 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-white"
+              className="murmur-nav-item flex min-h-12 items-center gap-3 border-l-2 border-transparent px-3 py-2.5 text-[15px] font-semibold text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-950 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-white"
             >
               <Search size={22} strokeWidth={2.1} />
               <span className="hidden xl:inline">{t('navSearch')}</span>
@@ -196,28 +196,28 @@ export function Layout() {
       </header>
 
       <main
-        className={`min-h-dvh min-w-0 w-full border-r border-stone-300 bg-[#f7f4ec] dark:border-white/10 dark:bg-[#151512] lg:border-l-0 ${
-          isMessagesRoute ? 'max-w-[920px]' : 'max-w-[640px]'
+        className={`murmur-main min-h-dvh min-w-0 w-full border-r border-stone-300 bg-[#f7f4ec] dark:border-white/10 dark:bg-[#151512] lg:border-l-0 ${
+          isMessagesRoute ? 'max-w-none' : 'lg:max-w-[760px]'
         }`}
       >
         <div
-          key={location.pathname}
-          className={`min-w-0 animate-page-enter ${isChatRoute ? '' : 'mobile-content-pad lg:pb-0'}`}
+          key={isMessagesRoute ? "/messages" : location.pathname}
+          className={`min-w-0 animate-page-enter ${isMessagesRoute ? '' : 'mobile-content-pad lg:pb-0'}`}
         >
           <Outlet />
         </div>
       </main>
 
-      <RightSidebar />
+      {!isMessagesRoute && <RightSidebar />}
 
       {!isChatRoute && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-stone-300 bg-[#eeeae0] pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-white/10 dark:bg-[#0d0d0b]">
+        <nav className="murmur-mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-stone-300 bg-[#eeeae0] pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-white/10 dark:bg-[#0d0d0b]">
           {mobileItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `relative flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 text-[10px] font-bold ${
+                `murmur-nav-item relative flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 text-[10px] font-bold ${
                   isActive
                     ? 'border-brand text-stone-950 dark:text-white'
                     : 'border-transparent text-stone-500 dark:text-stone-500'
@@ -227,7 +227,7 @@ export function Layout() {
               <span className="relative">
                 <item.icon size={21} />
                 {!!item.badge && item.badge > 0 && (
-                  <span className="absolute -right-2 -top-1 h-2 w-2 bg-brand" />
+                  <span className="absolute -right-2 -top-1 h-2 w-2 rounded-full bg-brand" />
                 )}
               </span>
               <span className="max-w-full truncate px-1">
@@ -239,7 +239,7 @@ export function Layout() {
           <button
             type="button"
             onClick={() => setMobileMenu(true)}
-            className="flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-[10px] font-bold text-stone-500 dark:text-stone-500"
+            className="murmur-nav-item flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-[10px] font-bold text-stone-500 dark:text-stone-500"
             aria-label="Open account menu"
           >
             <Menu size={21} />
@@ -267,9 +267,9 @@ export function Layout() {
       <Modal open={mobileMenu} onClose={() => setMobileMenu(false)} title={t('yourMurmur')}>
         <div className="-mx-4 -mb-4">
           {[
-            { to: `/${user.username}`, label: 'Profile', icon: User },
-            { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
-            { to: '/settings', label: 'Settings', icon: Settings },
+            { to: `/${user.username}`, label: t('navProfile'), icon: User },
+            { to: '/bookmarks', label: t('navBookmarks'), icon: Bookmark },
+            { to: '/settings', label: t('navSettings'), icon: Settings },
           ].map((item) => (
             <button
               key={item.to}
@@ -284,6 +284,9 @@ export function Layout() {
               {item.label}
             </button>
           ))}
+          <button type="button" onClick={() => { setMobileMenu(false); setQuickSearch(true); }} className="flex min-h-14 w-full items-center gap-3 border-t border-stone-200 px-4 text-left font-bold dark:border-white/10"><Search size={20} />{t("navSearch")}</button>
+          <div className="border-t border-stone-200 px-4 py-2 dark:border-white/10"><ThemeToggle withLabel /></div>
+          <button type="button" onClick={async () => { setMobileMenu(false); await logout(); navigate("/login"); }} className="flex min-h-14 w-full items-center gap-3 border-t border-stone-200 px-4 text-left font-bold dark:border-white/10"><LogOut size={20} />{t("logOut")}</button>
         </div>
       </Modal>
 

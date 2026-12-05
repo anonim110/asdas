@@ -182,8 +182,8 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
   return (
     <article
       onClick={() => navigate(`/post/${display.id}`)}
-      style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
-      className="post-card card animate-feed-enter cursor-pointer px-4 py-4"
+      style={{ animationDelay: `${Math.min(index, 4) * 24}ms` }}
+      className="murmur-post post-card card animate-feed-enter cursor-pointer px-4 py-4"
     >
       {isRepost && (
         <div className="mb-2 flex items-center gap-2 pl-6 text-sm font-medium text-slate-500 dark:text-slate-400">
@@ -289,7 +289,7 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
 
           {display.quotedPost && <QuoteEmbed post={display.quotedPost} />}
 
-          <div className="mt-3 flex max-w-md items-center justify-between text-slate-500 dark:text-slate-400">
+          <div className="murmur-actions mt-3 flex max-w-md items-center justify-between text-slate-500 dark:text-slate-400">
             <button
               onClick={(e) => {
                 e.stopPropagation();

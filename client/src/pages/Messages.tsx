@@ -71,9 +71,9 @@ export function Messages() {
   const onlineFriends = (conversations ?? []).filter((c) => online[c.other.id]);
 
   return (
-    <div className="grid h-[100dvh] min-h-0 min-w-0 grid-cols-1 overflow-hidden md:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.4fr)]">
+    <div className={`murmur-messages ${id ? "murmur-chat-open" : ""} grid h-[100dvh] min-h-0 min-w-0 grid-cols-1 overflow-hidden md:grid-cols-[minmax(260px,0.85fr)_minmax(0,1.65fr)]`}>
       <div
-        className={`min-h-0 min-w-0 overflow-y-auto border-r border-slate-200/80 mobile-content-pad dark:border-white/10 lg:pb-0 ${
+        className={`murmur-chat-list min-h-0 min-w-0 overflow-y-auto border-r border-slate-200/80 dark:border-white/10 ${
           id ? 'hidden md:block' : ''
         }`}
       >
@@ -110,7 +110,8 @@ export function Messages() {
             <Link
               key={c.id}
               to={`/messages/${c.id}`}
-              className={`flex gap-3 px-4 py-3 transition duration-200 hover:bg-violet-50 dark:hover:bg-white/[0.04] ${
+              data-active={c.id === id}
+              className={`murmur-conversation flex gap-3 px-4 py-3 transition duration-200 hover:bg-violet-50 dark:hover:bg-white/[0.04] ${
                 c.id === id ? 'bg-violet-50 dark:bg-white/[0.07]' : ''
               }`}
             >
@@ -146,7 +147,7 @@ export function Messages() {
 
       <div className={`min-h-0 min-w-0 overflow-hidden ${id ? '' : 'hidden md:block'}`}>
         {active ? (
-          <ChatPanel conversation={active} />
+          <ChatPanel key={active.id} conversation={active} />
         ) : (
           <div className="flex h-full items-center justify-center p-8 text-center text-slate-500 dark:text-slate-400">
             {id ? <Spinner /> : t('selectConversation')}

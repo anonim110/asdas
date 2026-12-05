@@ -219,7 +219,7 @@ export function PostComposer({
   return (
     <div className="flex gap-3">
       <Avatar user={user} linkable={false} />
-      <div className="relative flex-1">
+      <div className="relative min-w-0 flex-1">
         <textarea
           ref={textareaRef}
           autoFocus={autoFocus}
@@ -321,7 +321,7 @@ export function PostComposer({
 
         {error && <p className="mb-2 rounded-2xl bg-red-50 px-3 py-2 text-sm font-medium text-red-600 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
 
-        <div className="flex items-center justify-between border-t border-slate-100 pt-3 dark:border-white/10">
+        <div className="murmur-composer-actions flex items-center justify-between border-t border-slate-100 pt-3 dark:border-white/10">
           <div className="flex items-center">
             <button
               type="button"

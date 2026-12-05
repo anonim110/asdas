@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page: #eeeae0;
   --surface: #f7f4ec;
   --surface-strong: #fbf9f3;
@@ -12,6 +12,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --page: #0d0d0b;
   --surface: #151512;
   --surface-strong: #1b1b17;
@@ -151,4 +152,120 @@ button[aria-label='Start voice call'],
 button[aria-label='Start video call'],
 button[aria-label='Create game invite'] {
   display: none !important;
+}
+
+
+/* Murmur responsive design system. Existing accent and theme preferences are retained. */
+:root {
+  --ui-ease: cubic-bezier(.22, 1, .36, 1);
+  --ui-accent: #c44336;
+  --ui-nav: rgba(247, 244, 236, .92);
+  --ui-muted: #69645c;
+  --ui-shadow: 0 4px 20px -10px rgba(48, 39, 28, .22);
+}
+.dark {
+  --ui-accent: #ee887b;
+  --ui-nav: rgba(21, 21, 18, .92);
+  --ui-muted: #aaa69f;
+  --ui-shadow: 0 4px 20px -10px rgba(0, 0, 0, .65);
+}
+body { background: var(--page); color: var(--ink); }
+.murmur-shell { isolation: isolate; }
+.murmur-main { background: var(--surface); flex: 1 1 0%; min-width: 0; }
+.murmur-rail, .murmur-sidebar { background: var(--page); }
+.murmur-rail { height: 100dvh; }
+.murmur-nav-item {
+  border: 0;
+  border-radius: 14px;
+  transition: background-color 180ms ease, color 180ms ease, transform 220ms var(--ui-ease);
+}
+.murmur-nav-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
+  color: var(--ui-accent);
+  font-weight: 800;
+}
+.murmur-nav-item[aria-current="page"] svg { stroke-width: 2.6; }
+.murmur-nav-item:active { transform: scale(.96); }
+.murmur-mobile-nav {
+  background: var(--ui-nav);
+  box-shadow: 0 -8px 28px -18px #0005;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+}
+.murmur-mobile-nav .murmur-nav-item { margin: 5px 2px; min-height: 52px; }
+.murmur-mobile-nav .murmur-nav-item[aria-current="page"] { animation: nav-pop .24s var(--ui-ease); }
+.murmur-page-header, .glass-bar {
+  background: var(--ui-nav);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.murmur-page-header { box-shadow: 0 5px 18px -18px #0006; }
+.murmur-composer { background: var(--surface-strong); }
+.murmur-tabs { gap: 8px; padding: 4px 12px 10px; }
+.murmur-tab {
+  flex: 1 1 0%; border-radius: 12px; min-height: 44px;
+  transition: color 160ms ease, background-color 180ms ease;
+}
+.murmur-tab[aria-pressed="true"] {
+  color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+}
+.btn-primary, .btn-outline, .input, .icon-button, .search-field, .panel {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 220ms ease, transform 220ms var(--ui-ease);
+}
+.btn-primary, .btn-outline { border-radius: 12px; }
+.btn-primary { box-shadow: 0 4px 12px -5px #a9362d80; }
+.btn-primary:active:not(:disabled), .btn-outline:active:not(:disabled), .icon-button:active:not(:disabled) { transform: scale(.96); }
+.icon-button { border-radius: 12px; }
+.input, .search-field { border: 1px solid var(--line); border-radius: 12px; background: var(--surface-strong); }
+.search-field { padding-inline: 12px; }
+.input:focus, .search-field:focus-within { border-color: var(--ui-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 16%, transparent); }
+.panel { border-radius: 16px; background: var(--surface-strong); box-shadow: var(--ui-shadow); }
+.murmur-sidebar section { border: 1px solid var(--line); border-radius: 18px; padding: 16px; background: var(--surface); box-shadow: var(--ui-shadow); }
+.murmur-post { overflow-wrap: anywhere; }
+.murmur-post:has(.panel) { z-index: 3; }
+.murmur-post .panel { max-width: min(15rem, calc(100vw - 36px)); animation: scale-in .18s var(--ui-ease) backwards; }
+.murmur-actions { gap: 4px; flex-wrap: wrap; max-width: 100%; }
+.murmur-actions button { min-height: 44px; }
+.murmur-actions button:active { transform: scale(.91); }
+.murmur-composer-actions { gap: 8px; flex-wrap: wrap; }
+.murmur-chat-list { background: var(--surface-strong); }
+.murmur-conversation { margin: 4px 8px; border-radius: 14px; min-height: 64px; }
+.murmur-conversation[data-active="true"] { background: color-mix(in srgb, var(--ui-accent) 12%, var(--surface)); }
+.murmur-chat { background: var(--surface); }
+.murmur-chat-scroll { scrollbar-gutter: stable; }
+.murmur-message-row { overflow-wrap: anywhere; }
+.murmur-dialog-backdrop { background: rgba(15, 12, 10, .56); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.murmur-dialog { border-radius: 24px 24px 0 0; overscroll-behavior: contain; background: var(--surface-strong); }
+.murmur-dialog-handle { width: 36px; height: 4px; border-radius: 99px; background: var(--line); margin: 8px auto 0; }
+@media (min-width: 640px) {
+  .murmur-dialog { border-radius: 22px; }
+  .murmur-dialog-handle { display: none; }
+}
+@media (min-width: 1024px) {
+  .murmur-main { border: 1px solid var(--line); border-block: 0; }
+  .murmur-post { padding: 18px 22px; }
+}
+@media (max-width: 1023px) {
+  .murmur-main { border: 0; }
+  .mobile-content-pad { padding-bottom: calc(env(safe-area-inset-bottom) + 4.75rem); }
+  .murmur-messages:not(.murmur-chat-open) { height: calc(100dvh - 62px - env(safe-area-inset-bottom)); }
+}
+@media (max-width: 480px) {
+  .murmur-post { padding: 14px 12px; }
+  .murmur-actions { column-gap: 0; }
+  .murmur-actions button { gap: 2px; }
+  .murmur-actions button > span { padding-inline: 3px; }
+  .murmur-composer-actions .btn-primary { min-width: 76px; padding-inline: 12px; }
+  .murmur-chat-scroll { scrollbar-gutter: auto; }
+  /* iOS Safari otherwise zooms the viewport while typing. */
+  input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: max(16px, 1em); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .murmur-nav-item:hover:not([aria-current="page"]) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .btn-primary:hover:not(:disabled) { box-shadow: 0 7px 18px -6px #a9362d80; }
+  .murmur-conversation:hover { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-delay: 0ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
