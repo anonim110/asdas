@@ -197,7 +197,7 @@ export function Layout() {
 
       <main
         className={`murmur-main min-h-dvh min-w-0 w-full border-r border-stone-300 bg-[#f7f4ec] dark:border-white/10 dark:bg-[#151512] lg:border-l-0 ${
-          isMessagesRoute ? 'max-w-none' : 'lg:max-w-[760px]'
+          isMessagesRoute ? 'max-w-none' : 'xl:max-w-[760px]'
         }`}
       >
         <div
