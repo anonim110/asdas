@@ -1,0 +1,42 @@
+name: Murmur iOS IPA
+on:
+  push:
+    branches: ['ios/murmur-ipa']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare iOS project and icon
+        run: |
+          brew install xcodegen
+          mkdir -p ios/App/Assets.xcassets/AppIcon.appiconset
+          sips -z 1024 1024 desktop/build/icon.png --out ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path('ios/App/Assets.xcassets')
+          (p / 'Contents.json').write_text(json.dumps({'info':{'author':'xcode','version':1}}))
+          (p / 'AppIcon.appiconset/Contents.json').write_text(json.dumps({'images':[{'filename':'AppIcon.png','idiom':'universal','platform':'ios','size':'1024x1024'}],'info':{'author':'xcode','version':1}}))
+          PY
+          cd ios
+          xcodegen generate
+      - name: Build unsigned device app
+        run: |
+          xcodebuild -project ios/Murmur.xcodeproj -scheme Murmur -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/murmur-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/murmur-build/Build/Products/Release-iphoneos/Murmur.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/Murmur-unsigned.ipa" Payload
+          unzip -t "$GITHUB_WORKSPACE/Murmur-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Murmur-iOS-unsigned
+          path: Murmur-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
