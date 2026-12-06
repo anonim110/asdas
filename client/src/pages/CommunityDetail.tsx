@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Gamepad2, Lock, MessageCircle, Send, Users } from 'lucide-react';
+import { Copy, Gamepad2, Link2, Lock, MailOpen, MessageCircle, Send, Share2, Shield, ShieldOff, UserMinus, UserPlus, Users } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import { PageHeader } from '../components/PageHeader';
@@ -10,12 +10,23 @@ import { Feed } from '../components/Feed';
 import { Avatar } from '../components/Avatar';
 import { Spinner } from '../components/Spinner';
 import { relativeTime } from '../lib/format';
+import { Modal } from '../components/Modal';
+import { useAuth } from '../store/auth';
+import { useT } from '../lib/i18n';
+import { toast } from '../store/toast';
 import type { Community, CommunityMember, CommunityMessage, Post } from '../types';
 
 type Tab = 'chat' | 'feed' | 'members';
 
 export function CommunityDetail() {
   const { slug = '' } = useParams();
+  const t = useT();
+  const me = useAuth((st) => st.user);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const inviteToken = searchParams.get('invite') || undefined;
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteLink, setInviteLink] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('chat');
   const [messages, setMessages] = useState<CommunityMessage[]>([]);
@@ -38,8 +49,62 @@ export function CommunityDetail() {
     queryKey: ['community-members', slug],
     queryFn: async () =>
       (await api.get<{ items: CommunityMember[]; nextCursor: string | null }>(`/communities/${slug}/members`)).data.items,
-    enabled: Boolean(slug) && tab === 'members',
+    enabled: Boolean(slug) && tab === 'members' && Boolean(communityQuery.data && (!communityQuery.data.isPrivate || communityQuery.data.isMember)),
   });
+
+  const isStaff = community?.role === 'OWNER' || community?.role === 'MODERATOR';
+
+  async function openInvite() {
+    setInviteOpen(true);
+    setInviteBusy(true);
+    setInviteLink('');
+    try {
+      const { data } = await api.post<{ invite: { token: string } }>(`/communities/${slug}/invites`);
+      setInviteLink(`${window.location.origin}/communities/${slug}?invite=${encodeURIComponent(data.invite.token)}`);
+    } catch (err) {
+      setInviteOpen(false);
+      toast(errorMessage(err, 'Could not create invite'), 'error');
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      toast(t('communityInviteCopied'), 'success');
+    } catch {
+      window.prompt(t('communityInviteCopy'), inviteLink);
+    }
+  }
+
+  async function shareInvite() {
+    try {
+      await navigator.share({ title: community?.name, url: inviteLink });
+    } catch {
+      /* cancelled */
+    }
+  }
+
+  async function removeMember(userId: string) {
+    if (!window.confirm(t('communityRemoveConfirm'))) return;
+    try {
+      await api.delete(`/communities/${slug}/members/${userId}`);
+      await queryClient.invalidateQueries({ queryKey: ['community-members', slug] });
+      await queryClient.invalidateQueries({ queryKey: ['community', slug] });
+    } catch (err) {
+      toast(errorMessage(err, 'Could not remove member'), 'error');
+    }
+  }
+
+  async function setRole(userId: string, role: 'MODERATOR' | 'MEMBER') {
+    try {
+      await api.patch(`/communities/${slug}/members/${userId}`, { role });
+      await queryClient.invalidateQueries({ queryKey: ['community-members', slug] });
+    } catch (err) {
+      toast(errorMessage(err, 'Could not change role'), 'error');
+    }
+  }
 
   useEffect(() => {
     if (!community?.isMember) {
@@ -90,7 +155,11 @@ export function CommunityDetail() {
     setError('');
     try {
       if (community.isMember) await api.delete(`/communities/${slug}/join`);
-      else await api.post(`/communities/${slug}/join`);
+      else await api.post(`/communities/${slug}/join`, inviteToken ? { invite: inviteToken } : {});
+      if (inviteToken) {
+        searchParams.delete('invite');
+        setSearchParams(searchParams, { replace: true });
+      }
       await queryClient.invalidateQueries({ queryKey: ['community', slug] });
       await queryClient.invalidateQueries({ queryKey: ['communities'] });
     } catch (err) {
@@ -140,11 +209,18 @@ export function CommunityDetail() {
         subtitle={`${community.memberCount} members${community.isPrivate ? ' - private' : ''}`}
         back
         right={
-          community.role !== 'OWNER' ? (
-            <button type="button" onClick={joinOrLeave} className={community.isMember ? 'btn-outline px-3 text-sm' : 'btn-primary px-3 text-sm'}>
-              {community.isMember ? 'Leave' : 'Join'}
-            </button>
-          ) : undefined
+          <div className="flex items-center gap-2">
+            {isStaff && (
+              <button type="button" onClick={openInvite} className="btn-primary gap-1.5 px-3 text-sm">
+                <UserPlus size={16} /> {t('communityInvite')}
+              </button>
+            )}
+            {community.role !== 'OWNER' && (community.isMember || !community.isPrivate || inviteToken) && (
+              <button type="button" onClick={joinOrLeave} className={community.isMember ? 'btn-outline px-3 text-sm' : 'btn-primary px-3 text-sm'}>
+                {community.isMember ? 'Leave' : inviteToken && community.isPrivate ? t('communityAcceptInvite') : 'Join'}
+              </button>
+            )}
+          </div>
         }
       >
         <div className="grid grid-cols-3 border-t border-slate-200/60 dark:border-white/[0.06]">
@@ -238,10 +314,27 @@ export function CommunityDetail() {
           </div>
         ) : (
           <div className="flex min-h-[45dvh] flex-col items-center justify-center px-6 text-center">
-            <Lock size={30} className="mb-3 text-brand" />
-            <h2 className="text-xl font-extrabold">Join to open squad chat</h2>
-            <p className="mt-2 text-sm text-slate-500">Members can chat in realtime and coordinate game sessions.</p>
-            <button type="button" onClick={joinOrLeave} className="btn-primary mt-5">Join server</button>
+            {community.isPrivate && inviteToken ? (
+              <>
+                <MailOpen size={30} className="mb-3 text-brand" />
+                <h2 className="text-xl font-extrabold">{t('communityInvited')}</h2>
+                <p className="mt-2 text-sm text-slate-500">{t('communityInvitedHint')}</p>
+                <button type="button" onClick={joinOrLeave} className="btn-primary mt-5">{t('communityAcceptInvite')}</button>
+              </>
+            ) : community.isPrivate ? (
+              <>
+                <Lock size={30} className="mb-3 text-brand" />
+                <h2 className="text-xl font-extrabold">{t('communityInviteOnly')}</h2>
+                <p className="mt-2 text-sm text-slate-500">{t('communityInviteOnlyHint')}</p>
+              </>
+            ) : (
+              <>
+                <Lock size={30} className="mb-3 text-brand" />
+                <h2 className="text-xl font-extrabold">Join to open squad chat</h2>
+                <p className="mt-2 text-sm text-slate-500">Members can chat in realtime and coordinate game sessions.</p>
+                <button type="button" onClick={joinOrLeave} className="btn-primary mt-5">Join server</button>
+              </>
+            )}
           </div>
         )
       )}
@@ -267,7 +360,11 @@ export function CommunityDetail() {
         </div>
       )}
 
-      {tab === 'members' && (
+      {tab === 'members' && community.isPrivate && !community.isMember && (
+        <p className="px-6 py-12 text-center text-sm text-slate-500">{t('communityMembersPrivate')}</p>
+      )}
+
+      {tab === 'members' && (!community.isPrivate || community.isMember) && (
         members.isLoading ? <Spinner /> : (
           <div className="divide-y divide-slate-200/70 dark:divide-white/[0.07]">
             {(members.data ?? []).map((member) => (
@@ -280,11 +377,62 @@ export function CommunityDetail() {
                 <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold text-slate-600 dark:bg-white/[0.07] dark:text-slate-300">
                   {member.role.toLowerCase()}
                 </span>
+                {community.role === 'OWNER' && member.id !== me?.id && member.role !== 'OWNER' && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    title={member.role === 'MODERATOR' ? t('communityUnmakeMod') : t('communityMakeMod')}
+                    aria-label={member.role === 'MODERATOR' ? t('communityUnmakeMod') : t('communityMakeMod')}
+                    onClick={() => setRole(member.id, member.role === 'MODERATOR' ? 'MEMBER' : 'MODERATOR')}
+                  >
+                    {member.role === 'MODERATOR' ? <ShieldOff size={17} /> : <Shield size={17} />}
+                  </button>
+                )}
+                {isStaff &&
+                  member.id !== me?.id &&
+                  member.role !== 'OWNER' &&
+                  (member.role !== 'MODERATOR' || community.role === 'OWNER') && (
+                    <button
+                      type="button"
+                      className="icon-button text-red-600"
+                      title={t('communityRemove')}
+                      aria-label={t('communityRemove')}
+                      onClick={() => removeMember(member.id)}
+                    >
+                      <UserMinus size={17} />
+                    </button>
+                  )}
               </div>
             ))}
           </div>
         )
       )}
+
+      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title={t('communityInviteTitle')}>
+        <div className="space-y-4">
+          <p className="text-sm text-slate-500">{t('communityInviteHint')}</p>
+          {inviteBusy ? (
+            <Spinner />
+          ) : (
+            <>
+              <div className="search-field">
+                <Link2 size={17} className="shrink-0 text-stone-500" />
+                <input readOnly value={inviteLink} onFocus={(e) => e.currentTarget.select()} className="w-full min-w-0 bg-transparent text-sm font-semibold outline-none" />
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={copyInvite} className="btn-primary flex-1 gap-2">
+                  <Copy size={16} /> {t('communityInviteCopy')}
+                </button>
+                {'share' in navigator && (
+                  <button type="button" onClick={shareInvite} className="btn-outline flex-1 gap-2">
+                    <Share2 size={16} /> {t('communityInviteShare')}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

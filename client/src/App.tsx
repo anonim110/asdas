@@ -21,6 +21,8 @@ import { Bookmarks } from './pages/Bookmarks';
 import { Search } from './pages/Search';
 import { Hashtag } from './pages/Hashtag';
 import { NotFound } from './pages/NotFound';
+import { Communities } from './pages/Communities';
+import { CommunityDetail } from './pages/CommunityDetail';
 
 export default function App() {
   const bootstrap = useAuth((s) => s.bootstrap);
@@ -51,6 +53,8 @@ export default function App() {
             <Route path="/hashtag/:tag" element={<Hashtag />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/post/:id" element={<PostDetail />} />
+            <Route path="/communities" element={<Communities />} />
+            <Route path="/communities/:slug" element={<CommunityDetail />} />
             <Route path="/:username/followers" element={<FollowList type="followers" />} />
             <Route path="/:username/following" element={<FollowList type="following" />} />
             <Route path="/:username" element={<Profile />} />

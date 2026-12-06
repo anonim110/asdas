@@ -23,7 +23,8 @@ export async function getOne(req: Request, res: Response) {
 }
 
 export async function join(req: Request, res: Response) {
-  const result = await community.joinCommunity(req.userId!, req.params.slug);
+  const invite = typeof req.body?.invite === 'string' ? req.body.invite : undefined;
+  const result = await community.joinCommunity(req.userId!, req.params.slug, invite);
   res.json({ community: result });
 }
 
@@ -53,4 +54,17 @@ export async function messages(req: Request, res: Response) {
 export async function sendMessage(req: Request, res: Response) {
   const message = await community.sendCommunityMessage(req.params.slug, req.userId!, req.body.content ?? '');
   res.status(201).json({ message });
+}
+
+export async function createInvite(req: Request, res: Response) {
+  const invite = await community.createInvite(req.params.slug, req.userId!);
+  res.status(201).json({ invite });
+}
+
+export async function removeMember(req: Request, res: Response) {
+  res.json(await community.removeMember(req.params.slug, req.userId!, req.params.userId));
+}
+
+export async function setMemberRole(req: Request, res: Response) {
+  res.json(await community.setMemberRole(req.params.slug, req.userId!, req.params.userId, req.body?.role));
 }

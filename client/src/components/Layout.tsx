@@ -13,6 +13,7 @@ import {
   MoreHorizontal,
   Search,
   Menu,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../store/auth';
 import { useRealtime } from '../store/realtime';
@@ -90,6 +91,7 @@ export function Layout() {
     { to: '/explore', label: t('navExplore'), icon: Hash },
     { to: '/notifications', label: t('navNotifications'), icon: Bell, badge: notifUnread },
     { to: '/messages', label: t('navMessages'), icon: Mail, badge: dmUnread },
+    { to: '/communities', label: t('navCommunities'), icon: Users },
     { to: '/bookmarks', label: t('navBookmarks'), icon: Bookmark },
     { to: `/${user.username}`, label: t('navProfile'), icon: User },
     { to: '/settings', label: t('navSettings'), icon: Settings },
@@ -103,14 +105,15 @@ export function Layout() {
     <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[1320px] overflow-x-clip">
       <RealtimeBridge />
 
-      <header className="sticky top-0 hidden h-screen w-[78px] shrink-0 flex-col justify-between border-r border-stone-300 bg-[#eeeae0] px-2 py-4 dark:border-white/10 dark:bg-[#0d0d0b] lg:flex xl:w-[248px] xl:px-4">
+      <header className="desk-sidebar sticky top-0 hidden h-screen w-[78px] shrink-0 flex-col justify-between border-r border-stone-300 bg-[#eeeae0] px-2 py-4 dark:border-white/10 dark:bg-[#0d0d0b] lg:flex xl:w-[248px] xl:px-4">
+        <div className="desk-sidebar-inner flex h-full flex-col justify-between">
         <div>
           <NavLink
             to="/home"
             className="mb-5 flex h-11 items-center gap-3 px-2 text-stone-950 dark:text-stone-50"
             aria-label="Murmur home"
           >
-            <span className="flex h-8 w-8 items-center justify-center bg-brand text-white">
+            <span className="desk-brand-mark flex h-8 w-8 items-center justify-center bg-brand text-white">
               <Feather size={18} strokeWidth={2.4} />
             </span>
             <span className="hidden text-2xl font-black tracking-[-0.055em] xl:inline">Murmur</span>
@@ -122,7 +125,9 @@ export function Layout() {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `group relative flex min-h-12 items-center gap-3 border-l-2 px-3 py-2.5 text-[15px] transition-colors xl:w-full ${
+                  `desk-nav-item group relative flex min-h-12 items-center gap-3 border-l-2 px-3 py-2.5 text-[15px] transition-colors xl:w-full ${
+                    isActive ? 'is-active ' : ''
+                  }${
                     isActive
                       ? 'border-brand font-black text-stone-950 dark:text-white'
                       : 'border-transparent font-semibold text-stone-600 hover:border-stone-400 hover:text-stone-950 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-white'
@@ -144,13 +149,13 @@ export function Layout() {
             <button
               type="button"
               onClick={() => setQuickSearch(true)}
-              className="flex min-h-12 items-center gap-3 border-l-2 border-transparent px-3 py-2.5 text-[15px] font-semibold text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-950 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-white"
+              className="desk-nav-item flex min-h-12 items-center gap-3 border-l-2 border-transparent px-3 py-2.5 text-[15px] font-semibold text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-950 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-white"
             >
               <Search size={22} strokeWidth={2.1} />
               <span className="hidden xl:inline">{t('navSearch')}</span>
             </button>
 
-            <div className="mt-1 border-t border-stone-300 pt-2 dark:border-white/10">
+            <div className="desk-divider mt-1 border-t border-stone-300 pt-2 dark:border-white/10">
               <ThemeToggle withLabel />
             </div>
           </nav>
@@ -164,10 +169,10 @@ export function Layout() {
           </button>
         </div>
 
-        <div className="relative border-t border-stone-300 pt-3 dark:border-white/10">
+        <div className="desk-divider relative border-t border-stone-300 pt-3 dark:border-white/10">
           <button
             onClick={() => setMenu((open) => !open)}
-            className="flex min-h-14 w-full items-center gap-3 px-2 text-left transition-colors hover:bg-stone-200/70 dark:hover:bg-white/[0.04]"
+            className="desk-account flex min-h-14 w-full items-center gap-3 px-2 text-left transition-colors hover:bg-stone-200/70 dark:hover:bg-white/[0.04]"
           >
             <Avatar user={user} linkable={false} />
             <div className="hidden min-w-0 flex-1 xl:block">
@@ -193,10 +198,11 @@ export function Layout() {
             </div>
           )}
         </div>
+        </div>
       </header>
 
       <main
-        className={`min-h-dvh min-w-0 w-full border-r border-stone-300 bg-[#f7f4ec] dark:border-white/10 dark:bg-[#151512] lg:border-l-0 ${
+        className={`app-main min-h-dvh min-w-0 w-full border-r border-stone-300 bg-[#f7f4ec] dark:border-white/10 dark:bg-[#151512] lg:border-l-0 ${
           isMessagesRoute ? 'max-w-[920px]' : 'max-w-[640px]'
         }`}
       >
@@ -269,9 +275,10 @@ export function Layout() {
       <Modal open={mobileMenu} onClose={() => setMobileMenu(false)} title={t('yourMurmur')}>
         <div className="-mx-4 -mb-4">
           {[
-            { to: `/${user.username}`, label: 'Profile', icon: User },
-            { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
-            { to: '/settings', label: 'Settings', icon: Settings },
+            { to: `/${user.username}`, label: t('navProfile'), icon: User },
+            { to: '/communities', label: t('navCommunities'), icon: Users },
+            { to: '/bookmarks', label: t('navBookmarks'), icon: Bookmark },
+            { to: '/settings', label: t('navSettings'), icon: Settings },
           ].map((item) => (
             <button
               key={item.to}

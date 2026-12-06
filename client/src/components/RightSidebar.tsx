@@ -28,13 +28,13 @@ export function RightSidebar() {
   });
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[350px] shrink-0 overflow-y-auto bg-[#eeeae0] px-6 py-5 lg:block dark:bg-[#0d0d0b]">
+    <aside className="right-rail sticky top-0 hidden h-screen w-[350px] shrink-0 overflow-y-auto bg-[#eeeae0] px-6 py-5 lg:block dark:bg-[#0d0d0b]">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (q.trim()) navigate(`/search?q=${encodeURIComponent(q.trim())}`);
         }}
-        className="sticky top-0 z-10 bg-[#eeeae0] pb-5 dark:bg-[#0d0d0b]"
+        className="right-rail-search sticky top-0 z-10 bg-[#eeeae0] pb-5 dark:bg-[#0d0d0b]"
       >
         <div className="search-field">
           <Search size={17} className="text-stone-500" />
@@ -48,7 +48,7 @@ export function RightSidebar() {
       </form>
 
       {!!suggestions?.length && (
-        <section className="border-t-2 border-stone-950 py-4 dark:border-stone-100">
+        <section className="rail-section border-t-2 border-stone-950 py-4 dark:border-stone-100">
           <h2 className="mb-3 text-xs font-black uppercase tracking-[0.14em] text-stone-500">
             {t('whoToFollow')}
           </h2>
@@ -70,7 +70,7 @@ export function RightSidebar() {
         </section>
       )}
 
-      <section className="mt-6 border-t-2 border-stone-950 py-4 dark:border-stone-100">
+      <section className="rail-section mt-6 border-t-2 border-stone-950 py-4 dark:border-stone-100">
         <h2 className="mb-3 text-xs font-black uppercase tracking-[0.14em] text-stone-500">
           {t('trendsForYou')}
         </h2>

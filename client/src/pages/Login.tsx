@@ -11,7 +11,8 @@ export function Login() {
   const login = useAuth((s) => s.login);
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname;
+  const fromLoc = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
+  const from = fromLoc ? `${fromLoc.pathname}${fromLoc.search ?? ''}` : undefined;
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');

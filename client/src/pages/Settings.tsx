@@ -5,6 +5,7 @@ import { Bell, Camera, Monitor, Smartphone, ShieldCheck, LogOut, Loader2, Mic, V
 import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../store/auth';
 import { useTheme } from '../store/theme';
+import { useGlass } from '../store/glass';
 import { LOCALES, useLocale, useT } from '../lib/i18n';
 import { useDevices } from '../store/devices';
 import { soundsMuted, setSoundsMuted } from '../lib/sound';
@@ -26,6 +27,7 @@ export function Settings() {
   const logout = useAuth((s) => s.logout);
   const { theme, set: setTheme } = useTheme();
   const tr = useT();
+  const { enabled: glass, set: setGlass } = useGlass();
   const locale = useLocale((s) => s.locale);
   const setLocale = useLocale((s) => s.setLocale);
   const navigate = useNavigate();
@@ -214,6 +216,20 @@ export function Settings() {
               }`}
             >
               {t} mode
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex gap-3">
+          {([true, false] as const).map((on) => (
+            <button
+              key={String(on)}
+              onClick={() => setGlass(on)}
+              className={`flex-1 rounded-xl border p-4 text-left ${
+                glass === on ? 'border-brand ring-1 ring-brand' : 'border-gray-300 dark:border-gray-700'
+              }`}
+            >
+              <span className="block font-bold">{on ? tr('glassOn') : tr('glassOff')}</span>
+              <span className="block text-xs text-stone-500">{on ? tr('glassOnHint') : tr('glassOffHint')}</span>
             </button>
           ))}
         </div>

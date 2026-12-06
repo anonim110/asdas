@@ -1,4 +1,6 @@
+import crypto from 'crypto';
 import { prisma } from '../config/prisma';
+import { env } from '../config/env';
 import { ApiError } from '../utils/apiError';
 import { authorSelect, postInclude, serializePost } from './serializers';
 import { emitToCommunity, removeUserFromCommunityRoom } from '../sockets/io';
@@ -114,17 +116,104 @@ async function assertMember(communityId: string, userId: string) {
   return membership;
 }
 
-export async function joinCommunity(userId: string, slug: string) {
-  const community = await prisma.community.findUnique({ where: { slug }, select: { id: true, isPrivate: true } });
+// ---- Invite links ---------------------------------------------------------
+// Stateless signed tokens: "<expiresAtSeconds>.<hmac>". Bound to the community
+// id and its creation time, valid for INVITE_TTL. No schema change needed.
+const INVITE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+function inviteSignature(communityId: string, createdAt: Date, exp: number) {
+  return crypto
+    .createHmac('sha256', env.jwt.accessSecret)
+    .update(`community-invite:${communityId}:${createdAt.getTime()}:${exp}`)
+    .digest('base64url')
+    .slice(0, 32);
+}
+
+function verifyInvite(token: string | undefined, communityId: string, createdAt: Date): boolean {
+  if (!token || typeof token !== 'string' || token.length > 64) return false;
+  const [expRaw, sig] = token.split('.');
+  const exp = Number(expRaw);
+  if (!Number.isInteger(exp) || !sig || exp * 1000 < Date.now()) return false;
+  const expected = inviteSignature(communityId, createdAt, exp);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+const STAFF_ROLES = ['OWNER', 'MODERATOR'];
+
+async function assertStaff(communityId: string, userId: string) {
+  const membership = await prisma.communityMember.findUnique({
+    where: { communityId_userId: { communityId, userId } },
+    select: { role: true },
+  });
+  if (!membership || !STAFF_ROLES.includes(membership.role)) {
+    throw ApiError.forbidden('Only the owner or moderators can do that');
+  }
+  return membership;
+}
+
+export async function createInvite(slug: string, userId: string) {
+  const community = await prisma.community.findUnique({
+    where: { slug },
+    select: { id: true, slug: true, createdAt: true },
+  });
   if (!community) throw ApiError.notFound('Community not found');
-  if (community.isPrivate) {
+  await assertStaff(community.id, userId);
+  const exp = Math.floor(Date.now() / 1000) + INVITE_TTL_SECONDS;
+  const token = `${exp}.${inviteSignature(community.id, community.createdAt, exp)}`;
+  return { token, slug: community.slug, expiresAt: new Date(exp * 1000).toISOString() };
+}
+
+export async function removeMember(slug: string, actorId: string, targetId: string) {
+  const community = await prisma.community.findUnique({ where: { slug }, select: { id: true, ownerId: true } });
+  if (!community) throw ApiError.notFound('Community not found');
+  if (actorId === targetId) throw ApiError.badRequest('Use "leave" to leave a community');
+  const actor = await assertStaff(community.id, actorId);
+  const target = await prisma.communityMember.findUnique({
+    where: { communityId_userId: { communityId: community.id, userId: targetId } },
+    select: { role: true },
+  });
+  if (!target) throw ApiError.notFound('Not a member');
+  if (target.role === 'OWNER') throw ApiError.forbidden('The owner cannot be removed');
+  if (target.role === 'MODERATOR' && actor.role !== 'OWNER') {
+    throw ApiError.forbidden('Only the owner can remove moderators');
+  }
+  await prisma.communityMember.delete({
+    where: { communityId_userId: { communityId: community.id, userId: targetId } },
+  });
+  removeUserFromCommunityRoom(targetId, community.id);
+  return { removed: true };
+}
+
+export async function setMemberRole(slug: string, actorId: string, targetId: string, role: string) {
+  if (role !== 'MODERATOR' && role !== 'MEMBER') throw ApiError.badRequest('Invalid role');
+  const community = await prisma.community.findUnique({ where: { slug }, select: { id: true, ownerId: true } });
+  if (!community) throw ApiError.notFound('Community not found');
+  if (community.ownerId !== actorId) throw ApiError.forbidden('Only the owner can change roles');
+  if (targetId === actorId) throw ApiError.badRequest('The owner role cannot be changed');
+  const updated = await prisma.communityMember.updateMany({
+    where: { communityId: community.id, userId: targetId },
+    data: { role },
+  });
+  if (!updated.count) throw ApiError.notFound('Not a member');
+  return { role };
+}
+
+export async function joinCommunity(userId: string, slug: string, inviteToken?: string) {
+  const community = await prisma.community.findUnique({
+    where: { slug },
+    select: { id: true, isPrivate: true, createdAt: true },
+  });
+  if (!community) throw ApiError.notFound('Community not found');
+  if (community.isPrivate && !verifyInvite(inviteToken, community.id, community.createdAt)) {
     // Private communities are invite-only: an existing member may "re-join"
     // (no-op) but nobody can add themselves.
     const existing = await prisma.communityMember.findUnique({
       where: { communityId_userId: { communityId: community.id, userId } },
       select: { userId: true },
     });
-    if (!existing) throw ApiError.forbidden('This community is private and invite-only');
+    if (!existing) throw ApiError.forbidden(inviteToken ? 'This invite link is invalid or has expired' : 'This community is private and invite-only');
   }
   await prisma.communityMember.upsert({
     where: { communityId_userId: { communityId: community.id, userId } },

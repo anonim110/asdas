@@ -1,8 +1,8 @@
 /**
- * Platform detection. Adds `ios` to <html> on iPhone/iPad/iPod (and inside the
- * Capacitor iOS shell) which switches on the "liquid glass" theme in index.css.
- *
- * Override for testing / preference: localStorage.glass = '1' (force on) or '0' (force off).
+ * Platform detection + the "liquid glass" theme switch.
+ * `glass` on <html> turns the theme on (default everywhere; user can turn it off
+ * in Settings → Appearance, stored as localStorage.glass = '0' | '1').
+ * `ios` / `native` are added for iPhone-specific tweaks.
  */
 export function isIOS(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -21,19 +21,21 @@ export function isNativeShell(): boolean {
   }
 }
 
-export function glassEnabled(): boolean {
+export function glassPreference(): boolean {
   try {
-    const forced = localStorage.getItem('glass');
-    if (forced === '1') return true;
-    if (forced === '0') return false;
+    return localStorage.getItem('glass') !== '0';
   } catch {
-    /* storage blocked */
+    return true;
   }
-  return isIOS() || isNativeShell();
+}
+
+export function setGlassClass(on: boolean) {
+  document.documentElement.classList.toggle('glass', on);
 }
 
 export function applyPlatformClasses() {
   const root = document.documentElement;
-  if (glassEnabled()) root.classList.add('ios');
+  setGlassClass(glassPreference());
+  if (isIOS()) root.classList.add('ios');
   if (isNativeShell()) root.classList.add('native');
 }

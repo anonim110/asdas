@@ -378,10 +378,10 @@ automatically. Existing local files are left unchanged.
 
 ## iPhone app (glass UI + IPA)
 
-On iPhone/iPad (Safari, home-screen PWA, or the native shell) the client switches on a
-translucent "liquid glass" theme: capsule buttons, a floating glass tab bar, frosted sheets
-and toasts (`html.ios` styles in `client/src/index.css`, detection in `client/src/lib/platform.ts`).
-Force it on/off for testing with `localStorage.glass = '1'` / `'0'`.
+The client uses a translucent "liquid glass" theme on every platform (desktop web, mobile web,
+iPhone app): capsule buttons, floating glass sidebar / tab bar / right rail, frosted sheets and
+toasts (`html.glass` styles in `client/src/index.css`, switch in `client/src/store/glass.ts`).
+Users can turn it off in Settings → Appearance ("Classic interface").
 
 The native app is a Capacitor wrapper (`client/capacitor.config.ts`) around the deployed site.
 GitHub Actions builds an **unsigned** IPA: *Actions → Build iOS IPA → Run workflow*
@@ -390,3 +390,14 @@ and to the rolling `ios-latest` pre-release. Install it with AltStore, Sideloadl
 or re-sign it with your own Apple certificate. The app opens `MURMUR_URL`
 (default `https://murmur-social.onrender.com`), so UI changes reach the app once deployed.
 Note: Google sign-in is blocked by Google inside embedded web views; use email/password in the app.
+
+## Communities
+
+`/communities` lists your communities and lets you discover/create new ones; `/communities/:slug`
+has chat, feed and members. Private communities are invite-only: the owner or a moderator presses
+**Invite** to get a link (`?invite=<token>`, valid 7 days, signed with `JWT_ACCESS_SECRET`, no DB
+table). The owner can promote/demote moderators; owner and moderators can remove members.
+
+API: `POST /api/communities/:slug/invites`, `POST /api/communities/:slug/join` with `{ invite }`,
+`PATCH /api/communities/:slug/members/:userId` `{ role: 'MODERATOR' | 'MEMBER' }`,
+`DELETE /api/communities/:slug/members/:userId`.

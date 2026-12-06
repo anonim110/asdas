@@ -22,6 +22,9 @@ router.get('/:slug/members', optionalAuth, validate({ query: cursorQuerySchema }
 
 router.post('/:slug/join', requireAuth, asyncHandler(community.join));
 router.delete('/:slug/join', requireAuth, asyncHandler(community.leave));
+router.post('/:slug/invites', requireAuth, writeLimiter, asyncHandler(community.createInvite));
+router.delete('/:slug/members/:userId', requireAuth, writeLimiter, asyncHandler(community.removeMember));
+router.patch('/:slug/members/:userId', requireAuth, writeLimiter, asyncHandler(community.setMemberRole));
 
 router.get('/:slug/messages', requireAuth, validate({ query: cursorQuerySchema }), asyncHandler(community.messages));
 router.post(
