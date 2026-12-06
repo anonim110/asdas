@@ -40,7 +40,7 @@ export function Explore() {
 
       {!!trends?.length && (
         <section className="border-b border-stone-300 px-4 py-4 dark:border-white/10">
-          <div className="mb-2 flex items-end justify-between border-t-2 border-stone-950 pt-3 dark:border-stone-100">
+          <div className="section-rule mb-2 flex items-end justify-between border-t-2 border-stone-950 pt-3 dark:border-stone-100">
             <h2 className="text-xs font-black uppercase tracking-[0.14em] text-stone-500">Trending now</h2>
             <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">Murmur</span>
           </div>

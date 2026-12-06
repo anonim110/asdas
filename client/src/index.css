@@ -3,7 +3,10 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light dark;
+  /* Follow the app's theme, not the OS: otherwise iOS Safari paints the
+     toolbar / overscroll area light while the app is dark (and vice versa). */
+  color-scheme: light;
+  background-color: #eeeae0;
   --page: #eeeae0;
   --surface: #f7f4ec;
   --surface-strong: #fbf9f3;
@@ -12,6 +15,8 @@
 }
 
 .dark {
+  color-scheme: dark;
+  background-color: #0d0d0b;
   --page: #0d0d0b;
   --surface: #151512;
   --surface-strong: #1b1b17;
@@ -196,19 +201,38 @@ html.glass.dark {
 }
 
 /* Soft colour blobs so the glass has something to refract. */
-html.glass body {
-  background-color: #eeeae0;
-  background-image: radial-gradient(60vmax 60vmax at 8% -6%, rgba(196, 67, 54, 0.26), transparent 62%),
-    radial-gradient(55vmax 55vmax at 105% 28%, rgba(224, 160, 110, 0.3), transparent 60%),
-    radial-gradient(60vmax 60vmax at 20% 112%, rgba(120, 140, 200, 0.22), transparent 62%);
-  background-attachment: fixed;
+/* Gradient lives on a fixed layer: iOS Safari ignores background-attachment: fixed
+   and would tile/stretch the gradient instead. */
+/* <html> carries the page colour (see :root/.dark); body must stay transparent
+   or its background would cover the fixed gradient layer below. */
+html.glass body,
+html.glass.dark body {
+  background-color: transparent;
 }
 
-html.glass.dark body {
-  background-color: #0d0d0b;
-  background-image: radial-gradient(60vmax 60vmax at 8% -6%, rgba(196, 67, 54, 0.3), transparent 62%),
-    radial-gradient(55vmax 55vmax at 105% 28%, rgba(150, 90, 60, 0.22), transparent 60%),
-    radial-gradient(60vmax 60vmax at 20% 112%, rgba(70, 90, 160, 0.26), transparent 62%);
+html.glass body::before {
+  content: '';
+  display: block;
+  position: fixed;
+  inset: -10vh 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(60vmax 60vmax at 8% 4%, rgba(196, 67, 54, 0.26), transparent 62%),
+    radial-gradient(55vmax 55vmax at 105% 34%, rgba(224, 160, 110, 0.3), transparent 60%),
+    radial-gradient(60vmax 60vmax at 20% 100%, rgba(120, 140, 200, 0.22), transparent 62%);
+}
+
+html.glass.dark body::before {
+  background-image: radial-gradient(60vmax 60vmax at 8% 4%, rgba(196, 67, 54, 0.26), transparent 62%),
+    radial-gradient(55vmax 55vmax at 105% 34%, rgba(150, 90, 60, 0.18), transparent 60%),
+    radial-gradient(60vmax 60vmax at 20% 100%, rgba(70, 90, 160, 0.2), transparent 62%);
+}
+
+/* Thick editorial rules look harsh on glass: make them hairlines. */
+html.glass .empty-state,
+html.glass .section-rule {
+  border-top-width: 0.5px;
+  border-color: var(--glass-edge);
 }
 
 /* Main column becomes see-through so the blobs show behind content. */
@@ -439,6 +463,20 @@ html.glass .mobile-nav-item.is-active {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05));
   box-shadow: var(--glass-hi), 0 4px 12px -6px rgba(0, 0, 0, 0.35);
   animation: glass-pop 0.34s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+html.glass.dark .mobile-nav {
+  background-color: rgba(26, 25, 22, 0.66) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0));
+  box-shadow: var(--glass-hi), 0 14px 36px -12px rgba(0, 0, 0, 0.8);
+}
+
+html.glass.dark .mobile-nav-item:not(.is-active) {
+  color: #a8a29e;
+}
+
+html.glass .mobile-nav-item:not(.is-active) {
+  color: #57534e;
 }
 
 html.glass.dark .mobile-nav-item.is-active {

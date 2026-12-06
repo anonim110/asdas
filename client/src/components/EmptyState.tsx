@@ -10,7 +10,7 @@ interface Props {
 
 export function EmptyState({ icon: Icon, title, subtitle, children }: Props) {
   return (
-    <div className="animate-page-enter border-t-2 border-stone-950 px-5 py-9 text-left dark:border-stone-100">
+    <div className="empty-state animate-page-enter border-t-2 border-stone-950 px-5 py-9 text-left dark:border-stone-100">
       <div className="flex items-start gap-4">
         {Icon && <Icon size={24} strokeWidth={1.8} className="mt-0.5 shrink-0 text-brand" />}
         <div className="min-w-0">
