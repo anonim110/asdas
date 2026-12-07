@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Camera, Monitor, Smartphone, ShieldCheck, LogOut, Loader2, Mic, Video, Gamepad2 } from 'lucide-react';
+import { Bell, Camera, Monitor, Moon, Smartphone, ShieldCheck, LogOut, Loader2, Mic, Sun, Video, Gamepad2 } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../store/auth';
 import { useTheme } from '../store/theme';
@@ -22,10 +22,11 @@ import { PageHeader } from '../components/PageHeader';
 import type { AuthUser, Session } from '../types';
 
 export function Settings() {
+  const t = useT();
   const user = useAuth((s) => s.user)!;
   const setUser = useAuth((s) => s.setUser);
   const logout = useAuth((s) => s.logout);
-  const { theme, set: setTheme } = useTheme();
+  const { pref: themePref, set: setTheme, font, setFont } = useTheme();
   const tr = useT();
   const { enabled: glass, set: setGlass } = useGlass();
   const locale = useLocale((s) => s.locale);
@@ -76,9 +77,9 @@ export function Settings() {
       });
       setUser(res.user);
       queryClient.invalidateQueries({ queryKey: ['profile', user.username] });
-      setSavedMsg('Profile saved.');
+      setSavedMsg(t('setProfileSaved'));
     } catch (err) {
-      setError(errorMessage(err, 'Could not save profile'));
+      setError(errorMessage(err, t('setSaveProfileFail')));
     } finally {
       setBusy(false);
     }
@@ -86,11 +87,11 @@ export function Settings() {
 
   return (
     <div>
-      <PageHeader title="Settings" back />
+      <PageHeader title={t('setTitle')} back />
 
       {googleWelcome && (
         <section className="card bg-brand/5 p-4">
-          <h2 className="font-bold">Google sign-in is ready</h2>
+          <h2 className="font-bold">{t('setGoogleReady')}</h2>
           <p className="mt-1 text-sm text-gray-500">
             Your profile was created from Google. You can adjust your name and avatar here.
           </p>
@@ -152,7 +153,7 @@ export function Settings() {
           </div>
 
           <div className="space-y-4">
-            <Field label="Name">
+            <Field label={t('fName')}>
               <input
                 className="input"
                 value={form.displayName}
@@ -160,7 +161,7 @@ export function Settings() {
                 maxLength={50}
               />
             </Field>
-            <Field label="Bio">
+            <Field label={t('fBio')}>
               <textarea
                 className="input resize-none"
                 rows={3}
@@ -169,7 +170,7 @@ export function Settings() {
                 onChange={(e) => setForm({ ...form, bio: e.target.value })}
               />
             </Field>
-            <Field label="Location">
+            <Field label={t('fLocation')}>
               <input
                 className="input"
                 value={form.location}
@@ -177,16 +178,16 @@ export function Settings() {
                 maxLength={50}
               />
             </Field>
-            <Field label="Playing now">
+            <Field label={t('fPlaying')}>
               <input
                 className="input"
-                placeholder="e.g. Valorant — Ranked"
+                placeholder={t('fPlayingPh')}
                 value={form.gameStatus}
                 onChange={(e) => setForm({ ...form, gameStatus: e.target.value })}
                 maxLength={60}
               />
             </Field>
-            <Field label="Website">
+            <Field label={t('fWebsite')}>
               <input
                 className="input"
                 placeholder="https://"
@@ -199,23 +200,50 @@ export function Settings() {
           {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
           {savedMsg && <p className="mt-3 text-sm text-green-600">{savedMsg}</p>}
           <button className="btn-primary mt-4" disabled={busy}>
-            {busy ? 'Saving...' : 'Save profile'}
+            {busy ? t('setSaving') : t('setSaveProfile')}
           </button>
         </div>
       </form>
 
       <section className="card p-4">
-        <h2 className="mb-3 text-lg font-bold">Appearance</h2>
-        <div className="flex gap-3">
-          {(['light', 'dark'] as const).map((t) => (
+        <h2 className="mb-3 text-lg font-bold">{t('setAppearance')}</h2>
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ['light', tr('themeLightL'), Sun],
+              ['dark', tr('themeDarkL'), Moon],
+              ['system', tr('themeSystem'), Monitor],
+            ] as const
+          ).map(([value, label, Icon]) => (
             <button
-              key={t}
-              onClick={() => setTheme(t)}
-              className={`flex-1 rounded-xl border p-4 text-left capitalize ${
-                theme === t ? 'border-brand ring-1 ring-brand' : 'border-gray-300 dark:border-gray-700'
+              key={value}
+              onClick={() => setTheme(value)}
+              className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-sm font-bold ${
+                themePref === value ? 'border-brand text-brand ring-1 ring-brand' : 'border-gray-300 dark:border-gray-700'
               }`}
             >
-              {t} mode
+              <Icon size={20} />
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="mb-2 mt-4 text-sm font-bold">{tr('fontSize')}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ['sm', tr('fontSm'), 'text-sm'],
+              ['md', tr('fontMd'), 'text-base'],
+              ['lg', tr('fontLg'), 'text-lg'],
+            ] as const
+          ).map(([value, label, size]) => (
+            <button
+              key={value}
+              onClick={() => setFont(value)}
+              className={`rounded-xl border p-3 font-bold ${size} ${
+                font === value ? 'border-brand text-brand ring-1 ring-brand' : 'border-gray-300 dark:border-gray-700'
+              }`}
+            >
+              Aa · {label}
             </button>
           ))}
         </div>
@@ -258,11 +286,11 @@ export function Settings() {
 
       {/* Notifications */}
       <section className="card p-4">
-        <h2 className="mb-3 text-lg font-bold">Notifications</h2>
+        <h2 className="mb-3 text-lg font-bold">{t('setNotifications')}</h2>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="font-medium">Message sounds</p>
-            <p className="text-sm text-gray-500">Play a chime when a new direct message arrives.</p>
+            <p className="font-medium">{t('setMsgSounds')}</p>
+            <p className="text-sm text-gray-500">{t('setMsgSoundsHint')}</p>
           </div>
           <button
             role="switch"
@@ -286,15 +314,15 @@ export function Settings() {
         </div>
         <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10">
           <div>
-            <p className="font-medium">System notifications</p>
+            <p className="font-medium">{t('setSysNotif')}</p>
             <p className="text-sm text-gray-500">
               {notifyPermission === 'granted'
-                ? 'Enabled for messages and social activity.'
+                ? t('setSysNotifOn')
                 : notifyPermission === 'denied'
-                  ? 'Blocked in browser settings.'
+                  ? t('setSysNotifBlocked')
                   : notifyPermission === 'unsupported'
-                    ? 'Not supported by this browser.'
-                    : 'Show alerts while Murmur is in the background.'}
+                    ? t('setSysNotifUnsupported')
+                    : t('setSysNotifHint')}
             </p>
           </div>
           {notifyPermission === 'default' && (
@@ -319,7 +347,7 @@ export function Settings() {
           </h2>
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="font-medium">Show the game you are playing</p>
+              <p className="font-medium">{t('setShowGame')}</p>
               <p className="text-sm text-gray-500">
                 Murmur checks running process names on this PC and shares only the detected game title.
               </p>
@@ -349,7 +377,7 @@ export function Settings() {
 
       {user.googleLinked && (
         <section className="card p-4">
-          <h2 className="mb-1 text-lg font-bold">Google sign-in</h2>
+          <h2 className="mb-1 text-lg font-bold">{t('setGoogle')}</h2>
           <p className="text-sm text-gray-500">
             Connected to your Google account. You can sign in without a password.
           </p>
@@ -378,6 +406,7 @@ export function Settings() {
 // Call device selection — detects the microphones/cameras present on this PC
 // and lets the user choose which ones calls should use (persisted).
 function CallDevices() {
+  const t = useT();
   const { mics, cams, micId, camId, permission, error, settingsKind, setMic, setCam, refresh } = useDevices();
   const [loading, setLoading] = useState(false);
 
@@ -400,7 +429,7 @@ function CallDevices() {
         <div className="space-y-2">
           <button onClick={detect} disabled={loading} className="btn-primary flex items-center gap-2">
             {loading ? <Loader2 size={16} className="animate-spin" /> : <Mic size={16} />}
-            {loading ? 'Detecting…' : 'Detect my devices'}
+            {loading ? t('setDetecting') : t('setDetectDevices')}
           </button>
           {permission === 'denied' && (
             <div className="flex flex-wrap items-center gap-2">
@@ -428,7 +457,7 @@ function CallDevices() {
               value={micId ?? ''}
               onChange={(e) => setMic(e.target.value || null)}
             >
-              <option value="">System default</option>
+              <option value="">{t('setSystemDefault')}</option>
               {mics.map((d, i) => (
                 <option key={d.deviceId} value={d.deviceId}>
                   {d.label || `Microphone ${i + 1}`}
@@ -447,7 +476,7 @@ function CallDevices() {
                 value={camId ?? ''}
                 onChange={(e) => setCam(e.target.value || null)}
               >
-                <option value="">System default</option>
+                <option value="">{t('setSystemDefault')}</option>
                 {cams.map((d, i) => (
                   <option key={d.deviceId} value={d.deviceId}>
                     {d.label || `Camera ${i + 1}`}
@@ -502,6 +531,7 @@ function isMobileUA(ua: string | null): boolean {
 // Lists the account's active login sessions and lets the user revoke them —
 // a key account-security control (paired with server-side token rotation).
 function ActiveSessions() {
+  const t = useT();
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -540,7 +570,7 @@ function ActiveSessions() {
 
   return (
     <section className="card p-4">
-      <h2 className="mb-1 text-lg font-bold">Active sessions</h2>
+      <h2 className="mb-1 text-lg font-bold">{t('setActiveSessions')}</h2>
       <p className="mb-3 text-sm text-gray-500">
         Devices currently signed in to your account. Revoke any you don&apos;t recognise.
       </p>
@@ -579,7 +609,7 @@ function ActiveSessions() {
                 disabled={busyId === s.id}
                 className="btn-outline shrink-0 px-3 py-1.5 text-sm"
               >
-                {busyId === s.id ? '…' : 'Revoke'}
+                {busyId === s.id ? '…' : t('setRevoke')}
               </button>
             )}
           </li>
@@ -593,7 +623,7 @@ function ActiveSessions() {
           className="btn-outline mt-3 flex items-center gap-2 border-red-300 text-red-500 dark:border-red-900"
         >
           <LogOut size={16} />
-          {busyId === 'others' ? 'Signing out…' : 'Log out of all other devices'}
+          {busyId === 'others' ? t('setSigningOut') : t('setLogoutOthers')}
         </button>
       )}
     </section>
@@ -610,6 +640,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function ChangePassword() {
+  const t = useT();
   const user = useAuth((s) => s.user);
   const setUser = useAuth((s) => s.setUser);
   const hasPassword = user?.hasPassword ?? true;
@@ -630,7 +661,7 @@ function ChangePassword() {
         newPassword: next,
       });
       if (user && !hasPassword) setUser({ ...user, hasPassword: true });
-      setMsg(hasPassword ? 'Password changed.' : 'Password added.');
+      setMsg(hasPassword ? t('setPwChanged') : t('setPwAdded'));
       setCurrent('');
       setNext('');
     } catch (err) {
@@ -642,7 +673,7 @@ function ChangePassword() {
 
   return (
     <section className="card p-4">
-      <h2 className="mb-1 text-lg font-bold">{hasPassword ? 'Change password' : 'Set password'}</h2>
+      <h2 className="mb-1 text-lg font-bold">{hasPassword ? t('setChangePw') : t('setSetPw')}</h2>
       {!hasPassword && (
         <p className="mb-3 text-sm text-gray-500">
           Optional: add a password if you also want to sign in without Google.
@@ -653,7 +684,7 @@ function ChangePassword() {
           <input
             className="input"
             type="password"
-            placeholder="Current password"
+            placeholder={t('setCurrentPw')}
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
           />
@@ -661,14 +692,14 @@ function ChangePassword() {
         <input
           className="input"
           type="password"
-          placeholder="New password (min 8)"
+          placeholder={t('setNewPw8')}
           value={next}
           onChange={(e) => setNext(e.target.value)}
         />
         {error && <p className="text-sm text-red-500">{error}</p>}
         {msg && <p className="text-sm text-green-600">{msg}</p>}
         <button className="btn-primary" disabled={busy || !next || (hasPassword && !current)}>
-          {busy ? 'Updating...' : hasPassword ? 'Update password' : 'Add password'}
+          {busy ? t('setUpdating') : hasPassword ? t('setUpdatePw') : t('setAddPw')}
         </button>
       </form>
     </section>

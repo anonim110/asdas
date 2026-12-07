@@ -20,6 +20,8 @@ import {
   MoreHorizontal,
   Search,
   Users,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useAuth } from '../store/auth';
 import { useRealtime } from '../store/realtime';
@@ -53,6 +55,27 @@ export function Layout() {
   const [compose, setCompose] = useState(false);
   const [menu, setMenu] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
+  // Desktop: the sidebar can be folded down to icons (remembered).
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('sidebar-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
+  }, [collapsed]);
+  function toggleSidebar() {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('sidebar-collapsed', c ? '0' : '1');
+      } catch {
+        /* ignore */
+      }
+      return !c;
+    });
+  }
   const [quickSearch, setQuickSearch] = useState(false);
 
   const isMessagesRoute = location.pathname.startsWith('/messages');
@@ -172,7 +195,7 @@ export function Layout() {
   );
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[1320px] overflow-x-clip">
+    <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[1320px] justify-center overflow-x-clip">
       <RealtimeBridge />
       <MobileEnhancements disabled={isChatRoute} />
       <CallOverlay />
@@ -230,6 +253,16 @@ export function Layout() {
 
             <div className="desk-divider mt-1 border-t border-stone-300 pt-2 dark:border-white/10">
               <ThemeToggle withLabel />
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                className="desk-nav-item hidden min-h-11 w-full items-center gap-3 border-l-2 border-transparent px-3 py-2 text-stone-600 transition-colors hover:text-stone-950 dark:text-stone-400 dark:hover:text-white xl:flex"
+                title={collapsed ? t('sidebarExpand') : t('sidebarCollapse')}
+                aria-label={collapsed ? t('sidebarExpand') : t('sidebarCollapse')}
+              >
+                {collapsed ? <PanelLeftOpen size={21} /> : <PanelLeftClose size={21} />}
+                <span className="hidden text-[15px] font-semibold xl:inline">{t('sidebarCollapse')}</span>
+              </button>
             </div>
           </nav>
 
@@ -261,7 +294,7 @@ export function Layout() {
               <button
                 onClick={async () => {
                   await logout();
-                  toast('Signed out', 'info');
+                  toast(t('signedOut'), 'info');
                   navigate('/login');
                 }}
                 className="flex w-full items-center gap-2 px-4 py-3 text-left font-bold transition-colors hover:bg-stone-100 dark:hover:bg-white/[0.05]"
@@ -276,7 +309,7 @@ export function Layout() {
 
       <main
         className={`app-main min-h-dvh min-w-0 w-full border-r border-stone-300 bg-[#f7f4ec] dark:border-white/10 dark:bg-[#151512] lg:border-l-0 ${
-          isMessagesRoute ? 'max-w-[920px]' : 'max-w-[640px]'
+          isMessagesRoute ? 'max-w-[1100px]' : 'max-w-[680px]'
         }`}
       >
         <div
@@ -287,7 +320,7 @@ export function Layout() {
         </div>
       </main>
 
-      <RightSidebar />
+      <RightSidebar hidden={isMessagesRoute} />
 
       {!isChatRoute && !nativeTabs && (
         <nav className="mobile-nav fixed inset-x-0 bottom-0 z-40 lg:hidden" aria-label="Main">

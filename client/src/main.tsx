@@ -6,6 +6,7 @@ import { Toaster } from './components/Toaster';
 import { primeAudioOnInteraction } from './lib/sound';
 import './lib/enhance';
 import './index.css';
+import './store/theme'; // applies the saved theme + font size before first paint
 import { applyPlatformClasses } from './lib/platform';
 import { initNativeAuth } from './lib/nativeAuth';
 import { restoreNativeSession } from './lib/nativeSession';

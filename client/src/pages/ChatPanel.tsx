@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Send, ImagePlus, Smile, X, Phone, Video, Search, Gamepad2, Mic, CircleDot, Trash2, Reply, Pencil, ChevronDown, Check, CheckCheck, Forward } from 'lucide-react';
@@ -9,6 +9,7 @@ import { toast as toastGlobal } from '../store/toast';
 import { useT } from '../lib/i18n';
 import { useRealtime } from '../store/realtime';
 import { usePresence } from '../store/presence';
+import { haptic } from '../lib/haptics';
 import { useCall } from '../store/call';
 import { Avatar } from '../components/Avatar';
 import { EmojiPicker } from '../components/EmojiPicker';
@@ -42,6 +43,22 @@ function mergeMessages(base: Message[], extra: Message[]): Message[] {
   return [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 }
 
+function dayLabel(date: string, t: (key: never) => string): string {
+  const d = new Date(date);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  const tt = t as unknown as (k: string) => string;
+  if (d.toDateString() === today.toDateString()) return tt('chatToday');
+  if (d.toDateString() === yesterday.toDateString()) return tt('chatYesterday');
+  const lang = document.documentElement.lang || undefined;
+  return d.toLocaleDateString(lang, {
+    day: 'numeric',
+    month: 'long',
+    ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}),
+  });
+}
+
 export function ChatPanel({ conversation }: { conversation: Conversation }) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -71,6 +88,9 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [showJump, setShowJump] = useState(false);
+  const [unseen, setUnseen] = useState(0);
+  const nearBottomRef = useRef(true);
+  const [dragOver, setDragOver] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -172,7 +192,13 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
       if (p.conversationId !== conversation.id) return;
       appendMessage(p.message);
       refreshConversationPreview(p.message);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 30);
+      // Follow the conversation only if we're already at the bottom (or it's
+      // our own message); otherwise count it on the "jump to latest" button.
+      if (nearBottomRef.current || p.message.senderId === me?.id) {
+        setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 30);
+      } else {
+        setUnseen((n) => n + 1);
+      }
       if (p.message.senderId !== me?.id) {
         socket.emit('dm:read', { conversationId: conversation.id });
         api
@@ -274,6 +300,57 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
     } catch (err) {
       setError(errorMessage(err, 'Could not delete message'));
     }
+  }
+
+  // Swipe a message to the right (touch) to reply, like in Telegram/iMessage.
+  const swipeRef = useRef<{ x: number; y: number; el: HTMLElement; m: Message; active: boolean } | null>(null);
+  function swipeStart(e: React.TouchEvent<HTMLDivElement>, m: Message) {
+    const t0 = e.touches[0];
+    swipeRef.current = { x: t0.clientX, y: t0.clientY, el: e.currentTarget, m, active: false };
+  }
+  function swipeMove(e: React.TouchEvent<HTMLDivElement>) {
+    const st = swipeRef.current;
+    if (!st) return;
+    const dx = e.touches[0].clientX - st.x;
+    const dy = e.touches[0].clientY - st.y;
+    if (!st.active) {
+      if (Math.abs(dy) > 12) {
+        swipeRef.current = null;
+        return;
+      }
+      if (dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.5) st.active = true;
+      else return;
+    }
+    const shift = Math.max(0, Math.min(72, dx * 0.6));
+    st.el.style.transition = 'none';
+    st.el.style.transform = `translateX(${shift}px)`;
+    st.el.dataset.swipeReady = shift >= 56 ? '1' : '';
+  }
+  function swipeEnd() {
+    const st = swipeRef.current;
+    swipeRef.current = null;
+    if (!st?.active) return;
+    const ready = st.el.dataset.swipeReady === '1';
+    st.el.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
+    st.el.style.transform = '';
+    st.el.dataset.swipeReady = '';
+    if (ready) {
+      haptic('light');
+      startReply(st.m);
+    }
+  }
+
+  // Paste or drop an image straight into the chat.
+  function takeImageFrom(list: DataTransferItemList | FileList | null | undefined): boolean {
+    if (!list) return false;
+    for (const entry of Array.from(list as ArrayLike<DataTransferItem | File>)) {
+      const file = entry instanceof File ? entry : entry.kind === 'file' ? entry.getAsFile() : null;
+      if (file && file.type.startsWith('image/')) {
+        pickImage(file);
+        return true;
+      }
+    }
+    return false;
   }
 
   function startReply(m: Message) {
@@ -542,7 +619,27 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
     : messages;
 
   return (
-    <div className="relative flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden">
+    <div
+      className="relative flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden"
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.items).some((i) => i.kind === 'file')) {
+          e.preventDefault();
+          setDragOver(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false);
+      }}
+      onDrop={(e) => {
+        setDragOver(false);
+        if (takeImageFrom(e.dataTransfer.files)) e.preventDefault();
+      }}
+    >
+      {dragOver && (
+        <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-3xl border-2 border-dashed border-brand bg-brand/10 text-lg font-extrabold text-brand backdrop-blur-sm">
+          {t('dropImageHere')}
+        </div>
+      )}
       <div className="glass-bar z-10 flex min-h-16 shrink-0 items-center gap-2 px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:gap-3 sm:px-4 sm:pb-3 sm:pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <Link to="/messages" className="-ml-1 icon-button md:hidden" aria-label="Back to conversations" data-glass="chevron.left">
           <ArrowLeft size={20} />
@@ -634,7 +731,10 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
         onScroll={(e) => {
           const el = e.currentTarget;
           // "Jump to latest" appears once the user scrolls up a screenful.
-          setShowJump(el.scrollHeight - el.scrollTop - el.clientHeight > 400);
+          const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+          nearBottomRef.current = distance < 120;
+          setShowJump(distance > 400);
+          if (distance < 120) setUnseen(0);
         }}
         className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
       >
@@ -646,8 +746,17 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
         {normalizedSearch && visibleMessages.length === 0 && (
           <p className="py-10 text-center text-sm text-slate-500">{t('noMatchingMessages')}</p>
         )}
-        {visibleMessages.map((m) => {
+        {visibleMessages.map((m, index) => {
           const mine = m.senderId === me?.id;
+          const prev = visibleMessages[index - 1];
+          const daySeparator =
+            !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString() ? (
+              <div key={`day-${m.id}`} className="chat-day sticky top-1 z-[5] my-3 flex justify-center">
+                <span className="rounded-full bg-black/45 px-3 py-1 text-xs font-bold text-white/90 backdrop-blur-md dark:bg-white/10">
+                  {dayLabel(m.createdAt, t)}
+                </span>
+              </div>
+            ) : null;
           const invite = parseGameInvite(m.content);
           const storyReply = parseStoryReply(m.content);
           const postShare = parsePostShare(m.content);
@@ -655,8 +764,9 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
           // Round video "circles" render bare (no chat bubble).
           if (m.videoNoteUrl) {
             return (
+              <Fragment key={m.id}>
+              {daySeparator}
               <div
-                key={m.id}
                 ref={(el) => {
                   messageRefs.current[m.id] = el;
                 }}
@@ -665,9 +775,10 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
                 <VideoCircle url={m.videoNoteUrl} />
                 <p className="mt-1 px-2 text-[11px] text-slate-500 dark:text-slate-400">
                   {relativeTime(m.createdAt)}
-                  {mine && m.readAt ? ' - Read' : ''}
+                  {mine && m.readAt ? ` · ${t('chRead')}` : ''}
                 </p>
               </div>
+              </Fragment>
             );
           }
 
@@ -677,11 +788,21 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
           const editable =
             mine && !deleted && !m.audioUrl && !m.videoNoteUrl && !!m.content && !invite && !storyReply && !postShare;
           return (
+            <Fragment key={m.id}>
+            {daySeparator}
             <div
-              key={m.id}
               ref={(el) => {
                 messageRefs.current[m.id] = el;
               }}
+              onDoubleClick={(e) => {
+                if (deleted || (e.target as HTMLElement).closest('button, a, audio, video, input')) return;
+                window.getSelection()?.removeAllRanges();
+                startReply(m);
+              }}
+              onTouchStart={(e) => !deleted && swipeStart(e, m)}
+              onTouchMove={swipeMove}
+              onTouchEnd={swipeEnd}
+              onTouchCancel={swipeEnd}
               className={`group mb-2 flex animate-message-in flex-col rounded-2xl transition-colors duration-500 ${
                 highlightId === m.id ? 'bg-brand/10' : ''
               } ${mine ? 'origin-bottom-right items-end' : 'origin-bottom-left items-start'}`}
@@ -711,7 +832,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
                           }`}
                         >
                           <span className="block font-bold">
-                            {m.replyTo.senderId === me?.id ? 'You' : conversation.other.displayName}
+                            {m.replyTo.senderId === me?.id ? t('chYou') : conversation.other.displayName}
                           </span>
                           <span className="block truncate">
                             {m.replyTo.kind === 'deleted'
@@ -918,6 +1039,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
                 </div>
               )}
             </div>
+            </Fragment>
           );
         })}
         {typing && (
@@ -940,11 +1062,19 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
       {showJump && (
         <button
           type="button"
-          onClick={() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          onClick={() => {
+            bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+            setUnseen(0);
+          }}
           className="glass-strong absolute bottom-24 right-4 z-10 flex h-11 w-11 animate-scale-in items-center justify-center rounded-full text-brand shadow-lg"
           aria-label="Jump to latest messages"
         >
           <ChevronDown size={22} />
+          {unseen > 0 && (
+            <span className="absolute -top-1.5 -right-1 min-w-5 rounded-full bg-brand px-1.5 text-center text-[11px] font-black leading-5 text-white">
+              {unseen > 99 ? '99+' : unseen}
+            </span>
+          )}
         </button>
       )}
 
@@ -990,7 +1120,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
               <X size={14} />
             </button>
           </div>
-          <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Image attached</span>
+          <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('chImageAttached')}</span>
         </div>
       )}
 
@@ -1061,6 +1191,9 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
                 e.preventDefault();
                 cancelComposerMode();
               }
+            }}
+            onPaste={(e) => {
+              if (takeImageFrom(e.clipboardData?.items)) e.preventDefault();
             }}
             rows={1}
             placeholder={t('messagePlaceholder')}
@@ -1210,7 +1343,7 @@ function ForwardModal({
         {messagePreview(message.content) || t('messagePlaceholder')}
       </p>
       {isLoading ? (
-        <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Loading…</p>
+        <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('chLoading')}</p>
       ) : targets.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('noOtherConversations')}</p>
       ) : (

@@ -7,8 +7,10 @@ import { PostComposer } from '../components/PostComposer';
 import { Feed } from '../components/Feed';
 import { Spinner } from '../components/Spinner';
 import type { Post } from '../types';
+import { useT } from '../lib/i18n';
 
 export function PostDetail() {
+  const t = useT();
   const { id = '' } = useParams();
 
   const { data, isLoading, isError } = useQuery({
@@ -22,7 +24,7 @@ export function PostDetail() {
       <PageHeader title="Post" back />
 
       {isLoading && <Spinner />}
-      {isError && <p className="p-6 text-center text-red-500">This post could not be found.</p>}
+      {isError && <p className="p-6 text-center text-red-500">{t('pdNotFound')}</p>}
 
       {data && (
         <>
@@ -36,7 +38,7 @@ export function PostDetail() {
 
           {/* Reply composer */}
           <div className="card px-4 py-3">
-            <PostComposer parentId={data.post.id} placeholder="Post your reply" compact />
+            <PostComposer parentId={data.post.id} placeholder={t('pdReplyPh')} compact />
           </div>
 
           {/* Replies */}

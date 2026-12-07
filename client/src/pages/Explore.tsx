@@ -7,8 +7,10 @@ import { compactNumber } from '../lib/format';
 import { PageHeader } from '../components/PageHeader';
 import { Feed } from '../components/Feed';
 import type { Post, Trend } from '../types';
+import { useT } from '../lib/i18n';
 
 export function Explore() {
+  const t = useT();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const { data: trends } = useQuery({
@@ -31,7 +33,7 @@ export function Explore() {
             <input
               value={q}
               onChange={(event) => setQ(event.target.value)}
-              placeholder="Search Murmur"
+              placeholder={t('exPh')}
               className="w-full bg-transparent text-sm font-semibold outline-none placeholder:text-stone-500"
             />
           </div>
@@ -41,7 +43,7 @@ export function Explore() {
       {!!trends?.length && (
         <section className="border-b border-stone-300 px-4 py-4 dark:border-white/10">
           <div className="section-rule mb-2 flex items-end justify-between border-t-2 border-stone-950 pt-3 dark:border-stone-100">
-            <h2 className="text-xs font-black uppercase tracking-[0.14em] text-stone-500">Trending now</h2>
+            <h2 className="text-xs font-black uppercase tracking-[0.14em] text-stone-500">{t('exTrending')}</h2>
             <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">Murmur</span>
           </div>
 

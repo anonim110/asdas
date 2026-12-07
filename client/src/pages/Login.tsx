@@ -20,8 +20,8 @@ export function Login() {
 
   useEffect(() => {
     const googleStatus = new URLSearchParams(location.search).get('google');
-    if (googleStatus === 'not-configured') setError('Google sign-in is not configured yet.');
-    if (googleStatus === 'failed') setError('Could not sign in with Google. Please try again.');
+    if (googleStatus === 'not-configured') setError(t('lgGoogleNotConfigured'));
+    if (googleStatus === 'failed') setError(t('lgGoogleFailed'));
   }, [location.search]);
 
   async function submit(e: React.FormEvent) {
@@ -49,9 +49,9 @@ export function Login() {
         </div>
 
         <div className="max-w-md border-t border-stone-700 pt-6">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-stone-500">Social, without the noise</p>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-stone-500">{t('lgTagline')}</p>
           <p className="mt-3 text-4xl font-black leading-[0.95] tracking-[-0.05em]">
-            Follow people.<br />Read thoughts.<br />Join the conversation.
+            {t('lgHero1')}<br />{t('lgHero2')}<br />{t('lgHero3')}
           </p>
         </div>
       </aside>

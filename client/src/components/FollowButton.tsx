@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useT } from '../lib/i18n';
 import { api } from '../lib/api';
 import { toast } from '../store/toast';
 
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function FollowButton({ username, initialFollowing, onChange, small }: Props) {
+  const t = useT();
   const [following, setFollowing] = useState(initialFollowing);
   const [hover, setHover] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,7 +51,7 @@ export function FollowButton({ username, initialFollowing, onChange, small }: Pr
             : 'border-slate-200 bg-white/80 text-slate-800 hover:border-brand/30 hover:bg-violet-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100 dark:hover:bg-white/[0.08]'
         }`}
       >
-        {hover ? 'Unfollow' : 'Following'}
+        {hover ? t('fbUnfollow') : t('fbFollowing')}
       </button>
     );
   }
@@ -60,7 +62,7 @@ export function FollowButton({ username, initialFollowing, onChange, small }: Pr
       disabled={busy}
       className={`rounded-full bg-slate-950 font-bold text-white shadow-sm transition duration-200 hover:bg-brand active:scale-[0.98] disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-violet-100 ${size}`}
     >
-      Follow
+      {t('fbFollow')}
     </button>
   );
 }

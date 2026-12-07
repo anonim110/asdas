@@ -8,10 +8,12 @@ import { Feed } from '../components/Feed';
 import { UserListItem } from '../components/UserListItem';
 import { Spinner } from '../components/Spinner';
 import type { Post, UserSummary } from '../types';
+import { useT } from '../lib/i18n';
 
 type Tab = 'top' | 'people' | 'posts';
 
 export function Search() {
+  const t = useT();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const q = params.get('q') ?? '';
@@ -39,7 +41,7 @@ export function Search() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Search"
+              placeholder={t('srPh')}
               className="w-full bg-transparent outline-none placeholder:text-slate-400"
             />
           </div>
@@ -58,7 +60,7 @@ export function Search() {
         </div>
       </PageHeader>
 
-      {!q && <p className="p-8 text-center text-slate-500 dark:text-slate-400">Search for people, posts and hashtags.</p>}
+      {!q && <p className="p-8 text-center text-slate-500 dark:text-slate-400">{t('srHint')}</p>}
 
       {q && tab === 'people' && (
         peopleQuery.isLoading ? (
@@ -66,7 +68,7 @@ export function Search() {
         ) : peopleQuery.data?.length ? (
           peopleQuery.data.map((u) => <UserListItem key={u.id} user={u} />)
         ) : (
-          <p className="p-8 text-center text-slate-500 dark:text-slate-400">No people found.</p>
+          <p className="p-8 text-center text-slate-500 dark:text-slate-400">{t('srNoPeople')}</p>
         )
       )}
 

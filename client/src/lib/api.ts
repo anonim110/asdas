@@ -1,5 +1,6 @@
 import axios, { AxiosError, AxiosRequestConfig } from 'axios';
 import { getNativeRefreshToken, nativeTokens, setNativeRefreshToken } from './nativeSession';
+import { t as translate, type TranslationKey } from './i18n';
 
 function normalizeOrigin(value: string): string {
   const trimmed = value.trim().replace(/\/+$/, '');
@@ -112,14 +113,28 @@ api.interceptors.response.use(
 // Normalises an API error into a human-readable message. When the backend
 // returns field-level validation details, surface the first specific message
 // (e.g. "Password must be at least 8 characters") instead of the generic one.
+// Common server messages shown in the user's language.
+const SERVER_MESSAGES: Record<string, TranslationKey> = {
+  'Invalid credentials': 'errInvalidCredentials',
+  'Too many attempts. Try again later.': 'errTooManyAttempts',
+  'You are doing that too often.': 'errTooOften',
+  'Too many requests, please slow down.': 'errTooManyRequests',
+};
+
+function localise(message: string): string {
+  const key = SERVER_MESSAGES[message];
+  return key ? translate(key) : message;
+}
+
 export function errorMessage(err: unknown, fallback = 'Something went wrong'): string {
   if (axios.isAxiosError(err)) {
+    if (!err.response) return translate('errNetwork');
     const data = err.response?.data as
       | { error?: { message?: string; details?: Array<{ path?: string; message?: string }> } }
       | undefined;
     const detail = data?.error?.details?.[0]?.message;
-    if (detail) return detail;
-    return data?.error?.message ?? err.message ?? fallback;
+    if (detail) return localise(detail);
+    return localise(data?.error?.message ?? err.message ?? fallback);
   }
   return fallback;
 }

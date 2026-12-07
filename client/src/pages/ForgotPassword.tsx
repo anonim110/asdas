@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../lib/api';
+import { useT } from '../lib/i18n';
 
 export function ForgotPassword() {
+  const t = useT();
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState('');
   const [message, setMessage] = useState('');
@@ -33,7 +35,7 @@ export function ForgotPassword() {
   return (
     <div className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="panel w-full max-w-md p-6 sm:p-8">
-        <h1 className="mb-2 text-3xl font-extrabold text-slate-950 dark:text-white">Reset your password</h1>
+        <h1 className="mb-2 text-3xl font-extrabold text-slate-950 dark:text-white">{t('fpTitle')}</h1>
         <p className="mb-6 text-sm leading-6 text-slate-500 dark:text-slate-400">
           Enter your email or username. We'll send a 6-digit code to your account email.
         </p>
@@ -56,7 +58,7 @@ export function ForgotPassword() {
             </p>
           )}
           <button className="btn-primary w-full py-3" disabled={busy}>
-            {busy ? 'Sending...' : 'Send code'}
+            {busy ? t('fpSending') : t('fpSend')}
           </button>
         </form>
 

@@ -10,6 +10,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Avatar } from '../components/Avatar';
 import { Spinner } from '../components/Spinner';
 import { ChatPanel } from './ChatPanel';
+import { Search, X } from 'lucide-react';
 import { UserName } from '../components/UserName';
 import type { Conversation } from '../types';
 import { messagePreview } from '../lib/gameInvite';
@@ -69,6 +70,13 @@ export function Messages() {
   }, []);
 
   const onlineFriends = (conversations ?? []).filter((c) => online[c.other.id]);
+  const [chatQuery, setChatQuery] = useState('');
+  const q = chatQuery.trim().toLowerCase();
+  const shownConversations = q
+    ? (conversations ?? []).filter(
+        (c) => c.other.displayName.toLowerCase().includes(q) || c.other.username.toLowerCase().includes(q),
+      )
+    : conversations;
 
   return (
     <div className="grid h-[100dvh] min-h-0 min-w-0 grid-cols-1 overflow-hidden md:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.4fr)]">
@@ -77,7 +85,28 @@ export function Messages() {
           id ? 'hidden md:block' : ''
         }`}
       >
-        <PageHeader title={t('navMessages')} />
+        <PageHeader title={t('navMessages')}>
+          {(conversations?.length ?? 0) > 3 && (
+            <div className="px-4 pb-3">
+              <label className="search-field flex min-h-10 items-center gap-2 rounded-full border border-stone-300 px-3 dark:border-white/10">
+                <Search size={16} className="shrink-0 text-stone-500" />
+                <input
+                  value={chatQuery}
+                  onChange={(e) => setChatQuery(e.target.value)}
+                  placeholder={t('searchChats')}
+                  className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                />
+                {chatQuery && (
+                  <button type="button" onClick={() => setChatQuery('')} className="text-stone-500" aria-label="Clear">
+                    <X size={15} />
+                  </button>
+                )}
+              </label>
+            </div>
+          )}
+        </PageHeader>
 
         {/* Online now: quick access to friends who are currently active. */}
         {onlineFriends.length > 0 && (
@@ -101,12 +130,14 @@ export function Messages() {
 
         {isLoading ? (
           <Spinner />
+        ) : q && !shownConversations?.length ? (
+          <p className="p-8 text-center text-slate-500 dark:text-slate-400">{t('noMatchingChats')}</p>
         ) : !conversations?.length ? (
           <p className="p-8 text-center text-slate-500 dark:text-slate-400">
             {t('noConversations')}
           </p>
         ) : (
-          conversations.map((c) => (
+          (shownConversations ?? []).map((c) => (
             <Link
               key={c.id}
               to={`/messages/${c.id}`}

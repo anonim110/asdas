@@ -77,7 +77,7 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
       const { data } = await api.get<{ analytics: PostAnalytics }>(`/posts/${display.id}/analytics`);
       setAnalytics(data.analytics);
     } catch {
-      toast('Could not load analytics', 'error');
+      toast(t('pcAnalyticsFail'), 'error');
       setAnalyticsOpen(false);
     }
   }
@@ -89,9 +89,9 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
       setContent(data.post.content);
       setEditedAt(data.post.editedAt);
       setEditOpen(false);
-      toast('Post updated', 'success');
+      toast(t('pcUpdated'), 'success');
     } catch {
-      toast('Could not update post', 'error');
+      toast(t('pcUpdateFail'), 'error');
     } finally {
       setEditBusy(false);
     }
@@ -174,7 +174,7 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
       toast(next ? t('reposted') : t('removedRepost'), 'success');
     } catch {
       setViewer((v) => ({ ...v, reposted: !next }));
-      toast('Could not repost', 'error');
+      toast(t('pcRepostFail'), 'error');
     }
   }
 
@@ -188,7 +188,7 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
       toast(next ? t('bookmarkAdded') : t('bookmarkRemoved'), 'success');
     } catch {
       setViewer((v) => ({ ...v, bookmarked: !next }));
-      toast('Could not update bookmark', 'error');
+      toast(t('pcBookmarkFail'), 'error');
     }
   }
 
@@ -477,7 +477,7 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
                         try {
                           await navigator.share({
                             title: `${display.author.displayName} on Murmur`,
-                            text: content ?? 'Check out this post on Murmur',
+                            text: content ?? t('pcShareText'),
                             url: `${publicOrigin()}/post/${display.id}`,
                           });
                         } catch {
@@ -553,12 +553,12 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
             </div>
             <div className="grid grid-cols-3 gap-2">
               {[
-                ['Likes', analytics.likes],
-                ['Reposts', analytics.reposts],
-                ['Replies', analytics.replies],
-                ['Quotes', analytics.quotes],
-                ['Bookmarks', analytics.bookmarks],
-                ['Interactions', analytics.interactions],
+                [t('pcLikes'), analytics.likes],
+                [t('pcReposts'), analytics.reposts],
+                [t('pcReplies'), analytics.replies],
+                [t('pcQuotes'), analytics.quotes],
+                [t('pcBookmarks'), analytics.bookmarks],
+                [t('pcInteractions'), analytics.interactions],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -604,7 +604,7 @@ function SendPostModal({ post, content, onClose }: { post: Post; content: string
       toast(`${t('sentTo')} ${conversation.other.displayName}`, 'success');
       onClose();
     } catch {
-      toast('Could not send the post', 'error');
+      toast(t('pcSendFail'), 'error');
       setSendingTo(null);
     }
   }

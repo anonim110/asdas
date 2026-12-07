@@ -15,11 +15,13 @@ import { Feed } from '../components/Feed';
 import { Spinner } from '../components/Spinner';
 import { UserName } from '../components/UserName';
 import type { Conversation, Post, Profile as ProfileType } from '../types';
+import { useT } from '../lib/i18n';
 
 type Tab = 'posts' | 'replies' | 'media' | 'likes';
 const TABS: Tab[] = ['posts', 'replies', 'media', 'likes'];
 
 export function Profile() {
+  const t = useT();
   const { username = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -66,13 +68,13 @@ export function Profile() {
   }
 
   if (isLoading) return <Spinner className="mt-10" />;
-  if (isError || !profile) return <p className="p-6 text-center text-red-500">User not found.</p>;
+  if (isError || !profile) return <p className="p-6 text-center text-red-500">{t('prNotFound')}</p>;
 
   const rel = profile.relationship;
 
   async function copyProfile() {
     await navigator.clipboard?.writeText(`${publicOrigin()}/${username}`);
-    toast('Profile link copied', 'success');
+    toast(t('prLinkCopied'), 'success');
   }
 
   return (
@@ -136,13 +138,13 @@ export function Profile() {
                         onClick={muteToggle}
                         className="block w-full px-4 py-3 text-left font-medium transition-colors hover:bg-stone-100 dark:hover:bg-white/[0.05]"
                       >
-                        {rel.isMuted ? 'Unmute' : 'Mute'} @{username}
+                        {rel.isMuted ? t('prUnmute') : 'Mute'} @{username}
                       </button>
                       <button
                         onClick={blockToggle}
                         className="block w-full px-4 py-3 text-left font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
                       >
-                        {rel.isBlocked ? 'Unblock' : 'Block'} @{username}
+                        {rel.isBlocked ? t('prUnblock') : t('prBlock')} @{username}
                       </button>
                     </div>
                   )}
@@ -202,11 +204,11 @@ export function Profile() {
         <div className="mt-4 flex gap-6 border-t border-stone-300 py-4 text-sm dark:border-white/10">
           <Link to={`/${username}/following`} className="hover:underline">
             <strong>{compactNumber(profile.counts.following)}</strong>{' '}
-            <span className="text-stone-500">Following</span>
+            <span className="text-stone-500">{t('prFollowing')}</span>
           </Link>
           <Link to={`/${username}/followers`} className="hover:underline">
             <strong>{compactNumber(profile.counts.followers)}</strong>{' '}
-            <span className="text-stone-500">Followers</span>
+            <span className="text-stone-500">{t('prFollowers')}</span>
           </Link>
         </div>
       </div>

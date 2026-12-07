@@ -25,7 +25,7 @@ interface Props {
 
 // Generic cursor/page-based infinite feed shared by Home, Explore, Profile,
 // Bookmarks, Hashtag and Search.
-export function Feed({ queryKey, fetchPage, initialPageParam, emptyText = 'Nothing here yet.', emptyIcon, subscribeRealtime }: Props) {
+export function Feed({ queryKey, fetchPage, initialPageParam, emptyText, emptyIcon, subscribeRealtime }: Props) {
   const t = useT();
   const query = useInfiniteQuery({
     queryKey,
@@ -65,7 +65,7 @@ export function Feed({ queryKey, fetchPage, initialPageParam, emptyText = 'Nothi
   });
 
   if (unique.length === 0)
-    return <EmptyState icon={emptyIcon ?? MessageSquareDashed} title={emptyText} />;
+    return <EmptyState icon={emptyIcon ?? MessageSquareDashed} title={emptyText ?? t('feedEmpty')} />;
 
   return (
     <div>

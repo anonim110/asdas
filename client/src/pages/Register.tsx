@@ -4,8 +4,10 @@ import { Feather } from 'lucide-react';
 import { useAuth } from '../store/auth';
 import { errorMessage } from '../lib/api';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
+import { useT } from '../lib/i18n';
 
 export function Register() {
+  const t = useT();
   const register = useAuth((s) => s.register);
   const navigate = useNavigate();
   const [form, setForm] = useState({ displayName: '', username: '', email: '', password: '' });
@@ -24,7 +26,7 @@ export function Register() {
       await register(form);
       navigate('/home', { replace: true });
     } catch (err) {
-      setError(errorMessage(err, 'Could not create account'));
+      setError(errorMessage(err, t('rgFail')));
     } finally {
       setBusy(false);
     }
@@ -41,9 +43,9 @@ export function Register() {
         </div>
 
         <div className="max-w-md border-t border-stone-700 pt-6">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-stone-500">Create your corner</p>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-stone-500">{t('rgCorner')}</p>
           <p className="mt-3 text-4xl font-black leading-[0.95] tracking-[-0.05em]">
-            A profile.<br />A feed.<br />People worth following.
+            {t('rgHero1')}<br />{t('rgHero2')}<br />{t('rgHero3')}
           </p>
         </div>
       </aside>
@@ -57,9 +59,9 @@ export function Register() {
             <span className="text-2xl font-black tracking-[-0.055em]">Murmur</span>
           </div>
 
-          <h1 className="text-4xl font-black tracking-[-0.045em]">Create your account</h1>
+          <h1 className="text-4xl font-black tracking-[-0.045em]">{t('rgTitle')}</h1>
           <p className="mt-2 max-w-[46ch] text-sm leading-6 text-stone-500">
-            Pick a name, claim a username, and start posting. You can finish your profile later.
+            {t('rgIntro')}
           </p>
 
           <div className="mt-7">
@@ -73,19 +75,19 @@ export function Register() {
           </div>
 
           <form onSubmit={submit} className="space-y-3">
-            <input className="input" placeholder="Name" value={form.displayName} onChange={update('displayName')} autoComplete="name" />
-            <input className="input" placeholder="Username" value={form.username} onChange={update('username')} autoComplete="username"
+            <input className="input" placeholder={t('rgName')} value={form.displayName} onChange={update('displayName')} autoComplete="name" />
+            <input className="input" placeholder={t('rgUsername')} value={form.username} onChange={update('username')} autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false} />
-            <input className="input" type="email" placeholder="Email" value={form.email} onChange={update('email')} autoComplete="email"
+            <input className="input" type="email" placeholder={t('rgEmail')} value={form.email} onChange={update('email')} autoComplete="email"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false} />
             <input
               className="input"
               type="password"
-              placeholder="Password (min 8 characters)"
+              placeholder={t('rgPassword8')}
               value={form.password}
               onChange={update('password')}
               autoComplete="new-password"
@@ -98,7 +100,7 @@ export function Register() {
             )}
 
             <button className="btn-primary w-full py-3" disabled={busy}>
-              {busy ? 'Creating...' : 'Create account'}
+              {busy ? t('rgCreating') : t('rgCreateBtn')}
             </button>
           </form>
 

@@ -998,3 +998,38 @@ html.native-glass .call-controls {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* Desktop: folded sidebar (icons only). */
+@media (min-width: 1280px) {
+  html.sidebar-collapsed .desk-sidebar {
+    width: 78px;
+    padding-inline: 0.5rem;
+  }
+  html.sidebar-collapsed .desk-sidebar .xl\:inline,
+  html.sidebar-collapsed .desk-sidebar .xl\:block {
+    display: none !important;
+  }
+  html.sidebar-collapsed .desk-sidebar .xl\:hidden {
+    display: inline-block !important;
+  }
+  html.sidebar-collapsed .desk-sidebar .xl\:w-full {
+    width: 2.75rem;
+    padding-inline: 0;
+  }
+  html.sidebar-collapsed .desk-sidebar .desk-nav-item,
+  html.sidebar-collapsed .desk-sidebar .desk-account {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  html.sidebar-collapsed .desk-sidebar nav,
+  html.sidebar-collapsed .desk-sidebar-inner > div:first-child {
+    align-items: center;
+  }
+}
+
+/* Desktop glass: full-height pages (chats) fit inside the floating sheet. */
+@media (min-width: 1024px) {
+  html.liquid main.app-main .h-\[100dvh\] {
+    height: calc(100dvh - 2rem);
+  }
+}

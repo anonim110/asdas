@@ -55,6 +55,7 @@ export function PostComposer({
     }
   });
   const [files, setFiles] = useState<Attachment[]>([]);
+  const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -217,7 +218,27 @@ export function PostComposer({
   if (!user) return null;
 
   return (
-    <div className="flex gap-3">
+    <div
+      className={`flex gap-3 rounded-2xl transition-colors ${dragging ? 'bg-brand/10 outline-dashed outline-2 outline-brand' : ''}`}
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.items).some((i) => i.kind === 'file')) {
+          e.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        setDragging(false);
+        const media = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
+        if (!media.length) return;
+        e.preventDefault();
+        const dt = new DataTransfer();
+        media.forEach((f) => dt.items.add(f));
+        addFiles(dt.files);
+      }}
+    >
       <Avatar user={user} linkable={false} />
       <div className="relative flex-1">
         <textarea
@@ -228,6 +249,15 @@ export function PostComposer({
           onKeyDown={onKeyDown}
           onSelect={(e) => syncToken(text, (e.target as HTMLTextAreaElement).selectionStart ?? 0)}
           onBlur={() => setTimeout(() => setToken(null), 120)}
+          onPaste={(e) => {
+            const images = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
+            if (images.length) {
+              e.preventDefault();
+              const dt = new DataTransfer();
+              images.forEach((f) => dt.items.add(f));
+              addFiles(dt.files);
+            }
+          }}
           placeholder={placeholder ?? t('whatsHappening')}
           rows={compact ? 2 : 3}
           className="w-full resize-none bg-transparent text-[17px] leading-7 outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"

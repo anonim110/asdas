@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../lib/api';
+import { useT } from '../lib/i18n';
 
 export function ResetPassword() {
+  const t = useT();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState(params.get('identifier') ?? '');
@@ -28,7 +30,7 @@ export function ResetPassword() {
   return (
     <div className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="panel w-full max-w-md p-6 sm:p-8">
-        <h1 className="mb-2 text-3xl font-extrabold text-slate-950 dark:text-white">Choose a new password</h1>
+        <h1 className="mb-2 text-3xl font-extrabold text-slate-950 dark:text-white">{t('rpTitle')}</h1>
         <p className="mb-6 text-sm leading-6 text-slate-500 dark:text-slate-400">
           Enter the code from your email and choose a new password.
         </p>
@@ -59,7 +61,7 @@ export function ResetPassword() {
           <input
             className="input"
             type="password"
-            placeholder="New password (min 8 characters)"
+            placeholder={t('rpNewPw')}
             aria-label="New password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -72,7 +74,7 @@ export function ResetPassword() {
             </p>
           )}
           <button className="btn-primary w-full py-3" disabled={busy}>
-            {busy ? 'Updating...' : 'Reset password'}
+            {busy ? t('setUpdating') : t('rpReset')}
           </button>
         </form>
         <p className="mt-6 text-sm">
