@@ -116,6 +116,9 @@ jobs:
           retention-days: 30
 
       - name: Publish rolling release (android-latest)
+        # Only from main / manual runs: a branch push and a main push of the same
+        # commit would otherwise race on re-creating the release.
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: ${{ github.workspace }}
