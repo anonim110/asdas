@@ -1,4 +1,3 @@
-// Native-app session mode + push notifications, against a mock FCM server.
 // Start the API with: FIREBASE_SERVICE_ACCOUNT=<test service account JSON>
 //   GOOGLE_TOKEN_URL=http://127.0.0.1:4200/token FCM_ENDPOINT_BASE=http://127.0.0.1:4200
 // (project_id "murmur-test"), then: API_BASE=... DB_FILE=prisma/dev.db node server/test/e2e-push.mjs
@@ -104,34 +103,14 @@ check('invalid token rejected', r.status === 400, r.data);
 r = await call('POST', '/conversations', { token: A.token, body: { username: B.username } });
 const conv = r.data.conversation.id;
 
-// ── Message push: B has no socket
-r = await call('POST', `/conversations/${conv}/messages`, { token: A.token, body: { content: 'Привет, Боб!' } });
-let p = await waitPush((x) => x.token === 'fcm-bob-device-0000000001' && x.data?.kind === 'message');
-check('message push when app closed', p && p.notification.title === 'Alice' && p.notification.body === 'Привет, Боб!', p);
-check('push has url + channel + tag', p && p.data.url === `/messages/${conv}` && p.android.notification.channel_id === 'messages' && p.android.notification.tag === `dm-${conv}`, p);
-check('FCM called with OAuth token', p && p.auth === 'Bearer ya29.mock' && tokenCalls === 1, { tokenCalls });
-// B foreground → no push
+// ── Messages are NOT pushed (only calls are)
 const sB = await connect(B.token);
-sB.emit('app:state', { active: true });
-await sleep(200);
-let before = pushes.length;
-await call('POST', `/conversations/${conv}/messages`, { token: A.token, body: { content: 'visible' } });
-await sleep(800);
-check('no push while app in foreground', pushes.length === before, pushes.slice(before));
-// B background → push
-sB.emit('app:state', { active: false });
-await sleep(200);
-await call('POST', `/conversations/${conv}/messages`, { token: A.token, body: { content: 'while backgrounded' } });
-p = await waitPush((x) => x.notification?.body === 'while backgrounded');
-check('push while app in background (socket still connected)', !!p, pushes.slice(-2));
-// image message localized body
-const fd = new FormData();
-fd.append('image', new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')], { type: 'image/png' }), 'x.png');
-await fetch(`${BASE}/api/conversations/${conv}/messages`, { method: 'POST', headers: { authorization: `Bearer ${A.token}` }, body: fd });
-p = await waitPush((x) => x.notification?.body === '📷 Фото');
-check('photo message push localized (ru)', !!p, pushes.slice(-1));
 sB.close();
 await sleep(300);
+let before = pushes.length;
+r = await call('POST', `/conversations/${conv}/messages`, { token: A.token, body: { content: 'Привет, Боб!' } });
+await sleep(1000);
+check('no push for new messages (app closed)', r.status === 201 && pushes.length === before, pushes.slice(before));
 
 // ── Incoming call to a closed app
 const sA = await connect(A.token);
@@ -139,8 +118,8 @@ sA.emit('app:state', { active: true });
 let rejected = null;
 sA.on('call:rejected', (x) => (rejected = x));
 sA.emit('call:invite', { toUserId: B.id, callType: 'video' });
-p = await waitPush((x) => x.data?.kind === 'call');
-check('call push to closed app', p && p.data.callType === 'video' && p.android.notification.channel_id === 'calls' && p.android.ttl === '50s' && p.notification.body === 'Входящий видеозвонок', p);
+let p = await waitPush((x) => x.data?.kind === 'call');
+check('call push to closed app', p && p.auth === 'Bearer ya29.mock' && p.data.callType === 'video' && p.android.notification.channel_id === 'calls' && p.android.ttl === '50s' && p.notification.body === 'Входящий видеозвонок', p);
 await sleep(500);
 check('caller keeps ringing (not "offline")', rejected === null, rejected);
 // B opens the app from the notification → gets the ringing call immediately
@@ -177,10 +156,12 @@ sA.emit('call:invite', { toUserId: C.id, callType: 'audio' });
 const offEvt = await off;
 check('offline user without app → "offline"', offEvt && offEvt.reason === 'offline', offEvt);
 
-// ── Dead token pruning + unregister
+// ── Dead token pruning + unregister (triggered by a call push)
 await call('POST', '/push/register', { token: B.token, body: { token: 'dead-token-000000000000001', platform: 'android' } });
-await call('POST', `/conversations/${conv}/messages`, { token: A.token, body: { content: 'prune test' } });
+sA.emit('call:invite', { toUserId: B.id, callType: 'audio' });
 await waitPush((x) => x.token === 'dead-token-000000000000001');
+await sleep(400);
+sA.emit('call:cancel', { toUserId: B.id });
 await sleep(400);
 const db = new Database(process.env.DB_FILE || 'prisma/dev.db', { readonly: true });
 const deadLeft = db.prepare("select count(*) n from PushToken where token like 'dead%'").get().n;
@@ -189,8 +170,8 @@ r = await call('POST', '/push/unregister', { token: B.token, body: { token: 'fcm
 const left = db.prepare('select count(*) n from PushToken where userId = ?').get(B.id).n;
 check('unregister removes device', r.status === 204 && left === 0, { left });
 before = pushes.length;
-await call('POST', `/conversations/${conv}/messages`, { token: A.token, body: { content: 'after unregister' } });
-await sleep(800);
+sA.emit('call:invite', { toUserId: B.id, callType: 'audio' });
+await sleep(1000);
 check('no push after unregister', pushes.length === before, pushes.slice(before));
 
 sA.close();

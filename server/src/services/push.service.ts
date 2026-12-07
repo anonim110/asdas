@@ -15,7 +15,8 @@ import { prisma } from '../config/prisma';
  * breaks the request that triggered the push. Dead device tokens are pruned.
  */
 
-export type PushKind = 'message' | 'call' | 'missed-call';
+// Only calls are pushed; new messages are not (removed on request).
+export type PushKind = 'call' | 'missed-call';
 
 export interface PushPayload {
   kind: PushKind;

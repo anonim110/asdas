@@ -421,10 +421,10 @@ The Android/iOS apps bundle the whole client (`webDir: dist`) and talk to the AP
 (`https://localhost`, `capacitor://localhost`) get the refresh token in the response body and
 send it back in `X-Refresh-Token`; it is kept in native storage (Capacitor Preferences).
 
-Push notifications deliver new direct messages and incoming calls when the app is closed or in
-the background (the app reports foreground/background over the socket, so nothing is pushed
-while you're looking at it). Opening the app from an incoming-call notification shows the
-ringing call; an unanswered call becomes a "missed call" notification.
+Push notifications deliver incoming calls when the app is closed or in the background (the app
+reports foreground/background over the socket, so nothing is pushed while you're looking at it).
+Opening the app from an incoming-call notification shows the ringing call; an unanswered call
+becomes a "missed call" notification. New messages are not pushed.
 
 **Android (Firebase Cloud Messaging, free):**
 1. https://console.firebase.google.com → Add project.

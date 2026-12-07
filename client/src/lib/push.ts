@@ -1,8 +1,8 @@
 /**
  * Push notifications in the Android/iOS app (Capacitor PushNotifications).
  * Android delivers through Firebase Cloud Messaging, iOS through APNs.
- * The device token is registered with our API, which pushes new messages and
- * incoming calls when the app is closed or in the background.
+ * The device token is registered with our API, which pushes incoming calls
+ * (and missed calls) when the app is closed or in the background.
  */
 import { api } from './api';
 import { isNativeShell } from './platform';
@@ -93,14 +93,8 @@ export async function initPush() {
         vibration: true,
         sound: undefined,
       }).catch(() => undefined);
-      await PushNotifications.createChannel({
-        id: 'messages',
-        name: 'Messages',
-        description: 'New direct messages',
-        importance: 4,
-        visibility: 0,
-        vibration: true,
-      }).catch(() => undefined);
+      // Messages are not pushed; remove the channel left by older versions.
+      await PushNotifications.deleteChannel({ id: 'messages' }).catch(() => undefined);
     }
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {
