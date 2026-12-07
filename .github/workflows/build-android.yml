@@ -13,7 +13,7 @@ on:
         required: false
         default: 'https://murmur-social.onrender.com'
   push:
-    branches: [main, 'improve/**']
+    branches: [main]
     paths:
       - 'client/**'
       - '.github/workflows/build-android.yml'
@@ -53,6 +53,15 @@ jobs:
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('client/package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       - name: Install dependencies
         run: npm ci --include=dev
@@ -103,7 +112,12 @@ jobs:
         working-directory: client/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          # Maven Central sometimes answers 429; retry with a pause.
+          for attempt in 1 2 3; do
+            ./gradlew --no-daemon assembleDebug && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "Gradle failed (attempt $attempt), retrying in 45s..."; sleep 45
+          done
           mkdir -p ../apk
           cp app/build/outputs/apk/debug/app-debug.apk ../apk/Murmur.apk
           ls -lh ../apk/Murmur.apk

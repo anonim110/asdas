@@ -17,7 +17,7 @@ on:
         required: false
         default: 'app.murmur.social'
   push:
-    branches: [main, 'improve/**']
+    branches: [main]
     paths:
       - 'client/**'
       - '.github/workflows/build-ios.yml'
