@@ -125,7 +125,6 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$PWD/build/App.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            PRODUCT_BUNDLE_IDENTIFIER="$MURMUR_BUNDLE_ID" \
             | tee build/xcodebuild.log | tail -n 40 || { tail -n 120 build/xcodebuild.log 2>/dev/null; exit 1; }
 
       - name: Package IPA
@@ -136,6 +135,14 @@ jobs:
           rm -rf ipa && mkdir -p ipa/Payload
           cp -R "$APP" ipa/Payload/
           (cd ipa && zip -qry Murmur.ipa Payload && rm -rf Payload)
+          # Every embedded framework must keep its own bundle id (a command-line
+          # PRODUCT_BUNDLE_IDENTIFIER used to overwrite them all → "DuplicateIdentifier").
+          APPDIR="$APP"
+          echo "App: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APPDIR/Info.plist")"
+          IDS=$(for f in "$APPDIR"/Frameworks/*.framework; do /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$f/Info.plist"; done)
+          echo "$IDS"
+          DUPES=$( (echo "$IDS"; /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APPDIR/Info.plist") | sort | uniq -d)
+          if [ -n "$DUPES" ]; then echo "::error::Duplicate bundle identifiers: $DUPES"; exit 1; fi
           ls -lh ipa/Murmur.ipa
           unzip -l ipa/Murmur.ipa | head -n 15
 
