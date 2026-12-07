@@ -63,34 +63,92 @@ export async function login(req: Request, res: Response) {
   res.json({ user, accessToken });
 }
 
-export async function googleStart(_req: Request, res: Response) {
+// ---- Native app (Android/iOS) Google sign-in ------------------------------
+// Google refuses OAuth inside embedded web views, so the app opens this flow in
+// the system browser (Custom Tab / SFSafariViewController). The browser's
+// cookies are not the app's, so instead of setting the session cookie there we
+// hand the app a one-time ticket via the murmurapp:// deep link. The ticket is
+// bound (PKCE-style) to a secret verifier that only the app knows, so another
+// app registering the same scheme cannot redeem it.
+const APP_SCHEME = 'murmurapp://auth';
+const CHALLENGE_RE = /^[A-Za-z0-9_-]{43}$/;
+const TICKET_TTL_MS = 3 * 60 * 1000;
+const appTickets = new Map<string, { refreshToken: string; isNew: boolean; challenge: string; expires: number }>();
+
+function sweepTickets() {
+  const now = Date.now();
+  for (const [k, v] of appTickets) if (v.expires < now) appTickets.delete(k);
+}
+
+function appRedirect(params: Record<string, string>) {
+  return `${APP_SCHEME}?${new URLSearchParams(params).toString()}`;
+}
+
+export async function googleStart(req: Request, res: Response) {
+  const challenge = typeof req.query.challenge === 'string' ? req.query.challenge : '';
+  const isApp = req.query.app === '1' && CHALLENGE_RE.test(challenge);
+  if (req.query.app === '1' && !isApp) {
+    res.redirect(appRedirect({ error: 'failed' }));
+    return;
+  }
   try {
     const state = crypto.randomBytes(24).toString('hex');
-    setGoogleStateCookie(res, state);
+    setGoogleStateCookie(res, isApp ? `${state}.${challenge}` : state);
     res.redirect(authService.getGoogleAuthUrl(state));
   } catch {
-    res.redirect(clientRedirect('/login?google=not-configured'));
+    res.redirect(isApp ? appRedirect({ error: 'not-configured' }) : clientRedirect('/login?google=not-configured'));
   }
 }
 
 export async function googleCallback(req: Request, res: Response) {
   const state = typeof req.query.state === 'string' ? req.query.state : '';
   const code = typeof req.query.code === 'string' ? req.query.code : '';
-  const savedState = req.cookies?.[GOOGLE_STATE_COOKIE];
+  const saved = String(req.cookies?.[GOOGLE_STATE_COOKIE] ?? '');
+  const [savedState, challenge] = saved.split('.');
+  const isApp = !!challenge && CHALLENGE_RE.test(challenge);
   clearGoogleStateCookie(res);
+  const fail = () => res.redirect(isApp ? appRedirect({ error: 'failed' }) : clientRedirect('/login?google=failed'));
 
   if (!state || !code || !savedState || state !== savedState) {
-    res.redirect(clientRedirect('/login?google=failed'));
+    fail();
     return;
   }
 
   try {
     const { refreshToken, isNew } = await authService.loginWithGoogle(code, sessionMeta(req));
+    if (isApp) {
+      sweepTickets();
+      const ticket = crypto.randomBytes(32).toString('base64url');
+      appTickets.set(ticket, { refreshToken, isNew, challenge, expires: Date.now() + TICKET_TTL_MS });
+      res.redirect(appRedirect({ ticket }));
+      return;
+    }
     setRefreshCookie(res, refreshToken);
     res.redirect(clientRedirect(isNew ? '/settings?welcome=google' : '/home?google=success'));
   } catch {
-    res.redirect(clientRedirect('/login?google=failed'));
+    fail();
   }
+}
+
+/** Redeems a native-app ticket inside the app's web view and sets its session cookie. */
+export async function googleAppExchange(req: Request, res: Response) {
+  const ticket = typeof req.body?.ticket === 'string' ? req.body.ticket : '';
+  const verifier = typeof req.body?.verifier === 'string' ? req.body.verifier : '';
+  sweepTickets();
+  const entry = appTickets.get(ticket);
+  appTickets.delete(ticket); // single use, even on failure
+  if (!entry || verifier.length < 43 || verifier.length > 128) {
+    res.status(400).json({ error: 'Invalid or expired sign-in ticket' });
+    return;
+  }
+  const expected = Buffer.from(entry.challenge);
+  const actual = Buffer.from(crypto.createHash('sha256').update(verifier).digest('base64url'));
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+    res.status(400).json({ error: 'Invalid or expired sign-in ticket' });
+    return;
+  }
+  setRefreshCookie(res, entry.refreshToken);
+  res.json({ ok: true, isNew: entry.isNew });
 }
 
 export async function refresh(req: Request, res: Response) {

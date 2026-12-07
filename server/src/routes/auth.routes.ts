@@ -16,6 +16,7 @@ const router = Router();
 
 router.get('/google', asyncHandler(auth.googleStart));
 router.get('/google/callback', asyncHandler(auth.googleCallback));
+router.post('/google/app-exchange', authLimiter, asyncHandler(auth.googleAppExchange));
 router.post('/register', authLimiter, validate({ body: registerSchema }), asyncHandler(auth.register));
 router.post('/login', authLimiter, validate({ body: loginSchema }), asyncHandler(auth.login));
 router.post('/refresh', refreshLimiter, asyncHandler(auth.refresh));

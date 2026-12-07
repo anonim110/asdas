@@ -389,7 +389,10 @@ GitHub Actions builds an **unsigned** IPA: *Actions → Build iOS IPA → Run wo
 and to the rolling `ios-latest` pre-release. Install it with AltStore, Sideloadly or TrollStore,
 or re-sign it with your own Apple certificate. The app opens `MURMUR_URL`
 (default `https://murmur-social.onrender.com`), so UI changes reach the app once deployed.
-Note: Google sign-in is blocked by Google inside embedded web views; use email/password in the app.
+Google sign-in in the apps runs in the system browser (Google blocks embedded web views) and
+returns through the `murmurapp://auth` deep link with a one-time ticket bound to a PKCE-style
+verifier (`client/src/lib/nativeAuth.ts`, `POST /api/auth/google/app-exchange`). No extra Google
+Cloud setup is needed: the redirect URI is still `/api/auth/google/callback`.
 
 Android: *Actions → Build Android APK* produces `Murmur.apk` (artifact + rolling `android-latest`
 pre-release). It is signed with the committed debug keystore

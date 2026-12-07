@@ -21,7 +21,8 @@ const config: CapacitorConfig = {
   server: {
     url: serverUrl,
     cleartext: false,
-    allowNavigation: [host, `*.${host}`, 'accounts.google.com'],
+    // Google sign-in runs in the system browser (see src/lib/nativeAuth.ts), never in the web view.
+    allowNavigation: [host, `*.${host}`],
   },
   ios: {
     // The web UI handles safe areas itself (viewport-fit=cover + env(safe-area-inset-*)).

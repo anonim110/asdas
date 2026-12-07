@@ -76,6 +76,22 @@ jobs:
           done
           grep -q 'android.hardware.camera"' "$MANIFEST" || \
             sed -i 's#</manifest>#    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' "$MANIFEST"
+          # Deep link murmurapp://auth (Google sign-in returns here from the browser)
+          python3 - "$MANIFEST" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p).read()
+          if 'android:scheme="murmurapp"' not in s:
+              f = ('        <intent-filter>\n'
+                   '            <action android:name="android.intent.action.VIEW" />\n'
+                   '            <category android:name="android.intent.category.DEFAULT" />\n'
+                   '            <category android:name="android.intent.category.BROWSABLE" />\n'
+                   '            <data android:scheme="murmurapp" />\n'
+                   '        </intent-filter>\n')
+              i = s.index('</activity>')
+              s = s[:i] + f + '        ' + s[i:]
+              open(p, 'w').write(s)
+          PY
           mkdir -p ~/.android
           cp android-resources/murmur-debug.keystore ~/.android/debug.keystore
           cat "$MANIFEST"

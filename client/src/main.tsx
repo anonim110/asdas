@@ -7,8 +7,10 @@ import { primeAudioOnInteraction } from './lib/sound';
 import './lib/enhance';
 import './index.css';
 import { applyPlatformClasses } from './lib/platform';
+import { initNativeAuth } from './lib/nativeAuth';
 
 applyPlatformClasses();
+initNativeAuth();
 
 primeAudioOnInteraction();
 
