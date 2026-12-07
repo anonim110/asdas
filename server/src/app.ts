@@ -62,7 +62,7 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: env.clientUrls,
+      origin: env.corsOrigins,
       credentials: true,
     }),
   );

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Gamepad2, Link2, Lock, MailOpen, MessageCircle, Send, Share2, Shield, ShieldOff, UserMinus, UserPlus, Users } from 'lucide-react';
-import { api, errorMessage } from '../lib/api';
+import { api, errorMessage, publicOrigin } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import { PageHeader } from '../components/PageHeader';
 import { PostComposer } from '../components/PostComposer';
@@ -60,7 +60,7 @@ export function CommunityDetail() {
     setInviteLink('');
     try {
       const { data } = await api.post<{ invite: { token: string } }>(`/communities/${slug}/invites`);
-      setInviteLink(`${window.location.origin}/communities/${slug}?invite=${encodeURIComponent(data.invite.token)}`);
+      setInviteLink(`${publicOrigin()}/communities/${slug}?invite=${encodeURIComponent(data.invite.token)}`);
     } catch (err) {
       setInviteOpen(false);
       toast(errorMessage(err, 'Could not create invite'), 'error');

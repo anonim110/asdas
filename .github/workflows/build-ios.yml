@@ -35,6 +35,9 @@ jobs:
     timeout-minutes: 40
     env:
       MURMUR_URL: ${{ inputs.murmur_url || 'https://murmur-social.onrender.com' }}
+      # Set the repository variable IOS_PUSH=1 once the app is signed with an
+      # Apple Developer account that has the Push Notifications capability.
+      IOS_PUSH: ${{ vars.IOS_PUSH }}
       MURMUR_BUNDLE_ID: ${{ inputs.bundle_id || 'app.murmur.social' }}
     defaults:
       run:
@@ -58,8 +61,11 @@ jobs:
       - name: Install dependencies
         run: npm ci --include=dev
 
-      - name: Build web app (fallback bundle)
-        run: npm run build
+      - name: Build web app (bundled into the IPA)
+        run: |
+          export VITE_API_URL="$MURMUR_URL"
+          if [ "$IOS_PUSH" = "1" ]; then export VITE_PUSH_IOS=1; fi
+          npm run build
 
       - name: Add iOS platform
         run: npx cap add ios
@@ -93,6 +99,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:1 string remote-notification" "$PLIST"
           # Deep link murmurapp://auth (Google sign-in returns here from Safari)
           /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$PLIST"
@@ -151,4 +158,4 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Murmur iOS (unsigned IPA)" \
-            --notes "Unsigned IPA built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Opens ${MURMUR_URL}. Install with AltStore, Sideloadly or TrollStore (or re-sign it with your own certificate)."
+            --notes "Unsigned IPA built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Full app, server ${MURMUR_URL}. Install with AltStore, Sideloadly or TrollStore (or re-sign it with your own certificate)."

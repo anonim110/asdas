@@ -1,6 +1,9 @@
 name: Build Android APK
 
-# Builds Murmur.apk (Capacitor shell around the web app). Signed with the
+# Builds Murmur.apk — the full app with the web client bundled inside, talking
+# to the API at MURMUR_URL. Push notifications (messages, incoming calls) are
+# enabled when the GOOGLE_SERVICES_JSON secret holds your Firebase
+# google-services.json (see README → Mobile apps → Push). Signed with the
 # repo's debug keystore (client/android-resources/murmur-debug.keystore), so
 # new builds install over old ones. Not meant for Google Play.
 # Download from the run's Artifacts or the rolling "android-latest" pre-release.
@@ -31,6 +34,7 @@ jobs:
     timeout-minutes: 30
     env:
       MURMUR_URL: ${{ inputs.murmur_url || 'https://murmur-social.onrender.com' }}
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
     defaults:
       run:
         working-directory: client
@@ -66,8 +70,11 @@ jobs:
       - name: Install dependencies
         run: npm ci --include=dev
 
-      - name: Build web app (fallback bundle)
-        run: npm run build
+      - name: Build web app (bundled into the APK)
+        run: |
+          export VITE_API_URL="$MURMUR_URL"
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then export VITE_PUSH_ANDROID=1; echo "Push: enabled"; else echo "Push: disabled (no GOOGLE_SERVICES_JSON secret)"; fi
+          npm run build
 
       - name: Add Android platform
         run: npx cap add android
@@ -104,6 +111,16 @@ jobs:
           mkdir -p ~/.android
           cp android-resources/murmur-debug.keystore ~/.android/debug.keystore
           cat "$MANIFEST"
+
+      - name: Firebase config (push notifications)
+        if: env.GOOGLE_SERVICES_JSON != ''
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          if ! python3 -c "import json;json.load(open('android/app/google-services.json'))" 2>/dev/null; then
+            # allow the secret to be base64-encoded too
+            printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > android/app/google-services.json
+          fi
+          python3 -c "import json;d=json.load(open('android/app/google-services.json'));print('Firebase project:', d['project_info']['project_id'])"
 
       - name: Sync Capacitor
         run: npx cap sync android
@@ -143,4 +160,4 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Murmur Android (APK)" \
-            --notes "APK built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Opens ${MURMUR_URL}. Allow installing from unknown sources, then open the file."
+            --notes "APK built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Full app, server ${MURMUR_URL}. Push notifications: $([ -n "$GOOGLE_SERVICES_JSON" ] && echo on || echo off). Allow installing from unknown sources, then open the file."

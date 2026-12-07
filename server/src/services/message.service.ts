@@ -1,4 +1,6 @@
 import { prisma } from '../config/prisma';
+import { hasForegroundSocket } from '../sockets/io';
+import { pushText, pushToUser, userHasPushDevices } from './push.service';
 import { ApiError } from '../utils/apiError';
 import { authorSelect } from './serializers';
 import { emitToUser } from '../sockets/io';
@@ -263,7 +265,50 @@ export async function sendMessage(
   // Realtime delivery to both participants.
   emitToUser(otherId, 'dm:new', { conversationId, message: serialized });
   emitToUser(senderId, 'dm:new', { conversationId, message: serialized });
+  void pushNewMessage(otherId, senderId, conversationId, message);
   return serialized;
+}
+
+const GAME_INVITE_PREFIX = 'MURMUR_GAME_INVITE_V1:';
+
+// Push to the recipient's phone unless they are looking at the app right now.
+async function pushNewMessage(
+  recipientId: string,
+  senderId: string,
+  conversationId: string,
+  message: { content: string | null; imageUrl: string | null; audioUrl: string | null; videoNoteUrl: string | null },
+) {
+  try {
+    if (!(await userHasPushDevices(recipientId))) return;
+    if (await hasForegroundSocket(recipientId)) return;
+    const sender = await prisma.user.findUnique({ where: { id: senderId }, select: { displayName: true, username: true } });
+    if (!sender) return;
+    await pushToUser(recipientId, (locale) => {
+      const text = message.content?.startsWith(GAME_INVITE_PREFIX)
+        ? '🎮'
+        : message.content
+          ? message.content.length > 140
+            ? `${message.content.slice(0, 140)}…`
+            : message.content
+          : message.imageUrl
+            ? pushText(locale, 'photo')
+            : message.audioUrl
+              ? pushText(locale, 'voice')
+              : message.videoNoteUrl
+                ? pushText(locale, 'video')
+                : pushText(locale, 'newMessage');
+      return {
+        kind: 'message',
+        title: sender.displayName || `@${sender.username}`,
+        body: text,
+        tag: `dm-${conversationId}`,
+        url: `/messages/${conversationId}`,
+        data: { conversationId },
+      };
+    });
+  } catch {
+    /* best effort */
+  }
 }
 
 // Toggle an emoji reaction on a message; notifies both participants.

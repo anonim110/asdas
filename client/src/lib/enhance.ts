@@ -77,6 +77,8 @@ function registerServiceWorker() {
   // Only in production — a SW would interfere with the Vite dev server's HMR.
   if (!import.meta.env.PROD) return;
   if (!('serviceWorker' in navigator)) return;
+  // The mobile app ships its files inside the app; a SW would only serve stale copies.
+  if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) return;
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       /* offline support is best-effort */

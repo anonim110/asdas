@@ -413,3 +413,31 @@ table). The owner can promote/demote moderators; owner and moderators can remove
 API: `POST /api/communities/:slug/invites`, `POST /api/communities/:slug/join` with `{ invite }`,
 `PATCH /api/communities/:slug/members/:userId` `{ role: 'MODERATOR' | 'MEMBER' }`,
 `DELETE /api/communities/:slug/members/:userId`.
+
+## Mobile apps: full app + push notifications
+
+The Android/iOS apps bundle the whole client (`webDir: dist`) and talk to the API at
+`MURMUR_URL` (default `https://murmur-social.onrender.com`). App origins
+(`https://localhost`, `capacitor://localhost`) get the refresh token in the response body and
+send it back in `X-Refresh-Token`; it is kept in native storage (Capacitor Preferences).
+
+Push notifications deliver new direct messages and incoming calls when the app is closed or in
+the background (the app reports foreground/background over the socket, so nothing is pushed
+while you're looking at it). Opening the app from an incoming-call notification shows the
+ringing call; an unanswered call becomes a "missed call" notification.
+
+**Android (Firebase Cloud Messaging, free):**
+1. https://console.firebase.google.com → Add project.
+2. Add app → Android, package name `app.murmur.social` → download `google-services.json`.
+3. GitHub → Settings → Secrets and variables → Actions → New secret `GOOGLE_SERVICES_JSON` =
+   the file's contents. The next APK build has push enabled.
+4. Firebase → Project settings → Service accounts → Generate new private key. In Render →
+   murmur-social → Environment add `FIREBASE_SERVICE_ACCOUNT` = that JSON.
+
+**iOS (APNs):** requires a paid Apple Developer account and a signed build with the Push
+Notifications capability (an unsigned/AltStore IPA cannot receive pushes). Then set
+`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` (and `APNS_PRODUCTION=1` for TestFlight/App Store)
+on the server and the repository variable `IOS_PUSH=1`.
+
+API: `POST /api/push/register {token, platform, locale}`, `POST /api/push/unregister {token}`,
+`GET /api/push/config`. Tests: `server/test/e2e.mjs`, `server/test/e2e-push.mjs`.

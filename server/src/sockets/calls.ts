@@ -1,7 +1,8 @@
 import type { Server, Socket } from 'socket.io';
 import { prisma } from '../config/prisma';
-import { userRoom } from './io';
+import { hasForegroundSocket, userRoom } from './io';
 import { isOnline } from './presence';
+import { pushText, pushToUser, userHasPushDevices } from '../services/push.service';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Server-side state for 1:1 WebRTC calls.
@@ -17,11 +18,23 @@ import { isOnline } from './presence';
 
 type CallPhase = 'ringing' | 'active';
 
+interface CallerInfo {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  verified: boolean;
+}
+
 interface CallRecord {
   callerId: string;
   calleeId: string;
   phase: CallPhase;
   ringTimer: ReturnType<typeof setTimeout> | null;
+  callType?: 'audio' | 'video';
+  caller?: CallerInfo;
+  /** The callee's phone was woken by a push: keep ringing while they open the app. */
+  pushed?: boolean;
 }
 
 // One entry per participant, both pointing at the same record.
@@ -71,6 +84,20 @@ function clearRecord(record: CallRecord) {
   if (calls.get(record.calleeId) === record) calls.delete(record.calleeId);
 }
 
+// The callee's phone got an "incoming call" push but nobody answered: replace
+// it with a "missed call" notification (same tag).
+function pushMissedCall(record: CallRecord) {
+  if (!record.pushed || !record.caller) return;
+  const caller = record.caller;
+  void pushToUser(record.calleeId, (locale) => ({
+    kind: 'missed-call',
+    title: caller.displayName || `@${caller.username}`,
+    body: pushText(locale, 'missed'),
+    tag: `call-${record.callerId}`,
+    url: '/messages',
+  }));
+}
+
 // Ends a call from the server's side and tells whoever is still interested.
 function terminate(
   io: Server,
@@ -81,6 +108,7 @@ function terminate(
   clearRecord(record);
 
   if (wasRinging) {
+    pushMissedCall(record);
     // Caller hears "no answer"/"unavailable"; every callee tab stops ringing.
     io.to(userRoom(record.callerId)).emit('call:rejected', { fromUserId: record.calleeId, reason });
     io.to(userRoom(record.calleeId)).emit('call:canceled', { fromUserId: record.callerId });
@@ -127,13 +155,7 @@ export function registerCallHandlers(io: Server, socket: Socket, userId: string)
     const [userAId, userBId] = userId < toUserId ? [userId, toUserId] : [toUserId, userId];
     let blocked: unknown = null;
     let conversation: unknown = null;
-    let caller: {
-      id: string;
-      username: string;
-      displayName: string;
-      avatarUrl: string | null;
-      verified: boolean;
-    } | null = null;
+    let caller: CallerInfo | null = null;
     try {
       [blocked, conversation, caller] = await Promise.all([
         prisma.block.findFirst({
@@ -166,18 +188,37 @@ export function registerCallHandlers(io: Server, socket: Socket, userId: string)
       socket.emit('call:rejected', { fromUserId: toUserId, reason: 'unavailable' });
       return;
     }
-    if (!isOnline(toUserId)) {
+    const callType = payload?.callType === 'video' ? 'video' : 'audio';
+    record.callType = callType;
+    record.caller = caller;
+    const online = isOnline(toUserId);
+
+    // Wake the callee's phone when the app is closed or in the background.
+    let pushed = false;
+    if (!(online && (await hasForegroundSocket(toUserId))) && (await userHasPushDevices(toUserId))) {
+      const who = caller;
+      pushed =
+        (await pushToUser(toUserId, (locale) => ({
+          kind: 'call',
+          title: who.displayName || `@${who.username}`,
+          body: pushText(locale, callType === 'video' ? 'videoCall' : 'voiceCall'),
+          tag: `call-${userId}`,
+          url: '/messages',
+          ttlSeconds: Math.round(RING_TIMEOUT_MS / 1000),
+          data: { callerId: userId, callType },
+        }))) > 0;
+    }
+    if (calls.get(userId) !== record) return; // cancelled while we were sending
+
+    if (!online && !pushed) {
       clearRecord(record);
       socket.emit('call:rejected', { fromUserId: toUserId, reason: 'offline' });
       return;
     }
+    record.pushed = pushed;
 
     record.ringTimer = setTimeout(() => terminate(io, record, 'timeout'), RING_TIMEOUT_MS);
-    io.to(userRoom(toUserId)).emit('call:incoming', {
-      fromUserId: userId,
-      caller,
-      callType: payload?.callType === 'video' ? 'video' : 'audio',
-    });
+    io.to(userRoom(toUserId)).emit('call:incoming', { fromUserId: userId, caller, callType });
   });
 
   // ── callee answers ──────────────────────────────────────────────
@@ -214,6 +255,7 @@ export function registerCallHandlers(io: Server, socket: Socket, userId: string)
     if (payload?.toUserId !== record.calleeId) return;
 
     clearRecord(record);
+    pushMissedCall(record);
     io.to(userRoom(record.calleeId)).emit('call:canceled', { fromUserId: userId });
   });
 
@@ -226,6 +268,7 @@ export function registerCallHandlers(io: Server, socket: Socket, userId: string)
     const wasRinging = record.phase === 'ringing';
     clearRecord(record);
     if (wasRinging && record.callerId === userId) {
+      pushMissedCall(record);
       io.to(userRoom(peerId)).emit('call:canceled', { fromUserId: userId });
     } else if (wasRinging) {
       io.to(userRoom(peerId)).emit('call:rejected', { fromUserId: userId, reason: 'declined' });
@@ -299,8 +342,26 @@ export function registerCallHandlers(io: Server, socket: Socket, userId: string)
 // Called after a socket disconnects and the presence counter was updated.
 // If the user is now completely offline mid-call, wait out a short grace period
 // (mobile networks flap) and then end the call for the other participant.
+/**
+ * A socket just connected: if this user is being called (typically they opened
+ * the app from the "incoming call" push), show them the ringing call.
+ */
+export function resumeRingingFor(socket: Socket, userId: string) {
+  const record = calls.get(userId);
+  if (!record || record.phase !== 'ringing' || record.calleeId !== userId || !record.caller) return;
+  const pending = dropTimers.get(userId);
+  if (pending) {
+    clearTimeout(pending);
+    dropTimers.delete(userId);
+  }
+  socket.emit('call:incoming', { fromUserId: record.callerId, caller: record.caller, callType: record.callType ?? 'audio' });
+}
+
 export function handleCallParticipantDisconnect(io: Server, userId: string) {
   if (!calls.has(userId) || isOnline(userId)) return;
+  const current = calls.get(userId);
+  // A pushed callee closing the app keeps ringing until the ring timeout.
+  if (current?.phase === 'ringing' && current.calleeId === userId && current.pushed) return;
   if (dropTimers.has(userId)) return;
 
   const timer = setTimeout(() => {

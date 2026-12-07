@@ -8,6 +8,7 @@ import './lib/enhance';
 import './index.css';
 import { applyPlatformClasses } from './lib/platform';
 import { initNativeAuth } from './lib/nativeAuth';
+import { restoreNativeSession } from './lib/nativeSession';
 
 applyPlatformClasses();
 initNativeAuth();
@@ -24,11 +25,14 @@ const queryClient = new QueryClient({
   },
 });
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-      <Toaster />
-    </QueryClientProvider>
-  </React.StrictMode>,
-);
+// The mobile app restores its saved session from native storage first.
+void restoreNativeSession().finally(() => {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App />
+        <Toaster />
+      </QueryClientProvider>
+    </React.StrictMode>,
+  );
+});

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { setNavigator } from './lib/navigation';
 import { useAuth } from './store/auth';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicOnly } from './components/PublicOnly';
@@ -33,6 +34,7 @@ export default function App() {
 
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <NavigationBridge />
       <Routes>
         <Route element={<PublicOnly />}>
           <Route path="/login" element={<Login />} />
@@ -66,4 +68,14 @@ export default function App() {
       </Routes>
     </BrowserRouter>
   );
+}
+
+// Exposes the router to push-notification taps and deep links (lib/navigation).
+function NavigationBridge() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    setNavigator((to) => navigate(to));
+    return () => setNavigator(null);
+  }, [navigate]);
+  return null;
 }

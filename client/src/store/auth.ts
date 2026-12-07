@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { api, setAccessToken, registerAuthHandlers } from '../lib/api';
 import { connectSocket, disconnectSocket } from '../lib/socket';
 import type { AuthUser } from '../types';
+import { setNativeRefreshToken } from '../lib/nativeSession';
+import { initPush, unregisterPush } from '../lib/push';
 
 type Status = 'loading' | 'authenticated' | 'unauthenticated';
 
@@ -27,6 +29,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       const me = await api.get<{ user: AuthUser }>('/auth/me');
       set({ user: me.data.user, status: 'authenticated' });
       connectSocket();
+      void initPush();
     } catch {
       set({ user: null, status: 'unauthenticated' });
     }
@@ -40,6 +43,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     setAccessToken(data.accessToken);
     set({ user: data.user, status: 'authenticated' });
     connectSocket();
+    void initPush();
   },
 
   register: async (payload) => {
@@ -47,14 +51,17 @@ export const useAuth = create<AuthState>((set, get) => ({
     setAccessToken(data.accessToken);
     set({ user: data.user, status: 'authenticated' });
     connectSocket();
+    void initPush();
   },
 
   logout: async () => {
+    await unregisterPush(); // stop this phone getting the account's notifications
     try {
       await api.post('/auth/logout');
     } catch {
       // ignore network errors on logout
     }
+    setNativeRefreshToken(null);
     setAccessToken(null);
     disconnectSocket();
     set({ user: null, status: 'unauthenticated' });
@@ -70,6 +77,7 @@ registerAuthHandlers({
     connectSocket();
   },
   onAuthFailure: () => {
+    setNativeRefreshToken(null);
     setAccessToken(null);
     disconnectSocket();
     useAuth.setState({ user: null, status: 'unauthenticated' });

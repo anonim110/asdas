@@ -52,6 +52,8 @@ export function connectSocket(): Socket {
   });
   socket.on('connect', () => {
     authFailures = 0;
+    // Mobile app: the server needs to know we're visible (otherwise it pushes).
+    socket?.emit('app:state', { active: document.visibilityState !== 'hidden' });
   });
   // Coming back to the tab / app: make sure we're connected.
   const wake = () => {

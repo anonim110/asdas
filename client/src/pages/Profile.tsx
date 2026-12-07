@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, MapPin, LinkIcon, MoreHorizontal, Mail, Share2 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, publicOrigin } from '../lib/api';
 import { toast } from '../store/toast';
 import { usePresence } from '../store/presence';
 import { joinedDate, compactNumber } from '../lib/format';
@@ -69,7 +69,7 @@ export function Profile() {
   const rel = profile.relationship;
 
   async function copyProfile() {
-    await navigator.clipboard?.writeText(`${window.location.origin}/${username}`);
+    await navigator.clipboard?.writeText(`${publicOrigin()}/${username}`);
     toast('Profile link copied', 'success');
   }
 

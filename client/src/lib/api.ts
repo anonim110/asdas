@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosRequestConfig } from 'axios';
+import { getNativeRefreshToken, nativeTokens, setNativeRefreshToken } from './nativeSession';
 
 function normalizeOrigin(value: string): string {
   const trimmed = value.trim().replace(/\/+$/, '');
@@ -47,7 +48,19 @@ api.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
+  // Mobile app: the refresh token travels in a header instead of a cookie.
+  const refresh = getNativeRefreshToken();
+  if (refresh && (config.url ?? '').startsWith('/auth/')) {
+    config.headers['X-Refresh-Token'] = refresh;
+  }
   return config;
+});
+
+// Mobile app: remember a refresh token whenever the API hands out a new one.
+api.interceptors.response.use((res) => {
+  const token = (res.data as { refreshToken?: unknown } | null)?.refreshToken;
+  if (nativeTokens && typeof token === 'string') setNativeRefreshToken(token);
+  return res;
 });
 
 // --- Single-flight refresh: queue requests while a refresh is in progress ---
@@ -56,8 +69,12 @@ let refreshing: Promise<string> | null = null;
 export async function refreshAccessToken(): Promise<string> {
   if (!refreshing) {
     refreshing = axios
-      .post<{ accessToken: string }>(`${API_ORIGIN}/api/auth/refresh`, null, { withCredentials: true })
+      .post<{ accessToken: string; refreshToken?: string }>(`${API_ORIGIN}/api/auth/refresh`, null, {
+        withCredentials: true,
+        headers: getNativeRefreshToken() ? { 'X-Refresh-Token': getNativeRefreshToken()! } : undefined,
+      })
       .then((res) => {
+        if (nativeTokens && res.data.refreshToken) setNativeRefreshToken(res.data.refreshToken);
         const token = res.data.accessToken;
         setAccessToken(token);
         onTokenRefreshed(token);
@@ -108,3 +125,8 @@ export function errorMessage(err: unknown, fallback = 'Something went wrong'): s
 }
 
 export { API_ORIGIN };
+
+/** Origin for links people share: the website, even inside the mobile app. */
+export function publicOrigin(): string {
+  return nativeTokens ? API_ORIGIN : window.location.origin;
+}

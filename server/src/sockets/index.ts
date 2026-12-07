@@ -5,7 +5,7 @@ import { prisma } from '../config/prisma';
 import { verifyAccessToken } from '../utils/jwt';
 import { presenceRoom, setIO, userRoom } from './io';
 import { markConversationRead } from '../services/message.service';
-import { registerCallHandlers, handleCallParticipantDisconnect } from './calls';
+import { registerCallHandlers, handleCallParticipantDisconnect, resumeRingingFor } from './calls';
 import {
   activityForUsers,
   addConnection,
@@ -60,7 +60,7 @@ const pendingOffline = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function initSockets(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
-    cors: { origin: env.clientUrls, credentials: true },
+    cors: { origin: env.corsOrigins, credentials: true },
     // Signalling payloads are small; cap anything bigger.
     maxHttpBufferSize: 128 * 1024,
     pingInterval: 15_000,
@@ -181,6 +181,14 @@ export function initSockets(httpServer: HttpServer): Server {
 
     // 1:1 voice/video calls (state machine + signalling relay).
     registerCallHandlers(io, socket, userId);
+    resumeRingingFor(socket, userId);
+
+    // The mobile app reports foreground/background so the server knows when a
+    // push notification is needed even though the socket is still connected.
+    socket.data.background = socket.handshake.auth?.background === true;
+    socket.on('app:state', (payload: { active?: unknown }) => {
+      socket.data.background = payload?.active === false;
+    });
 
     // Mark a conversation as read; notifies the other participant.
     socket.on('dm:read', async ({ conversationId }: { conversationId: string }) => {

@@ -16,6 +16,12 @@ const clientUrls = (
   .split(',')
   .map(normalizeOrigin)
   .filter(Boolean);
+// Origins of the bundled Android/iOS app (Capacitor). They can't keep the
+// cross-site refresh cookie (WebView third-party cookie rules), so for these
+// origins the API hands the refresh token to the app in the response body.
+export const NATIVE_APP_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://localhost', 'ionic://localhost'];
+const corsOrigins = [...new Set([...clientUrls, ...NATIVE_APP_ORIGINS])];
+
 const apiUrl = normalizeOrigin(
   process.env.API_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:4000',
 );
@@ -57,6 +63,7 @@ export const env = {
   port: Number(process.env.PORT ?? 4000),
   apiUrl,
   clientUrls,
+  corsOrigins,
 
   jwt: {
     accessSecret: jwtSecret('JWT_ACCESS_SECRET', 'dev-access-secret'),

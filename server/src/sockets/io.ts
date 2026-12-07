@@ -60,3 +60,18 @@ export function removeUserFromCommunityRoom(userId: string, communityId: string)
   if (!io) return;
   io.in(userRoom(userId)).socketsLeave(communityRoom(communityId));
 }
+
+/**
+ * True when the user has at least one live socket that is in the foreground
+ * (web tabs count as foreground; the mobile app reports when it goes to the
+ * background via "app:state"). Used to decide whether a push is needed.
+ */
+export async function hasForegroundSocket(userId: string): Promise<boolean> {
+  if (!io) return false;
+  try {
+    const sockets = await io.in(userRoom(userId)).fetchSockets();
+    return sockets.some((s) => s.data?.background !== true);
+  } catch {
+    return false;
+  }
+}

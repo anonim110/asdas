@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import * as authService from '../services/auth.service';
-import { env } from '../config/env';
+import { env, NATIVE_APP_ORIGINS } from '../config/env';
 
 const REFRESH_COOKIE = 'refreshToken';
 const GOOGLE_STATE_COOKIE = 'googleOAuthState';
@@ -20,6 +20,29 @@ function setRefreshCookie(res: Response, token: string) {
     path: '/api/auth',
     maxAge: env.jwt.refreshTtlDays * 24 * 60 * 60 * 1000,
   });
+}
+
+// The bundled mobile app (Capacitor origin) gets the refresh token in the JSON
+// body and sends it back in the X-Refresh-Token header; browsers keep using the
+// httpOnly cookie. The Origin header can't be forged by a web page, so web
+// clients never receive the token in readable form.
+function isNativeApp(req: Request) {
+  const origin = req.headers.origin;
+  return typeof origin === 'string' && NATIVE_APP_ORIGINS.includes(origin);
+}
+
+function readRefreshToken(req: Request): string | undefined {
+  const fromCookie = req.cookies?.[REFRESH_COOKIE];
+  if (fromCookie) return fromCookie;
+  const header = req.headers['x-refresh-token'];
+  if (typeof header === 'string' && header) return header;
+  const body = req.body?.refreshToken;
+  return typeof body === 'string' && body ? body : undefined;
+}
+
+function issueRefresh(req: Request, res: Response, token: string): { refreshToken?: string } {
+  setRefreshCookie(res, token);
+  return isNativeApp(req) ? { refreshToken: token } : {};
 }
 
 function clearRefreshCookie(res: Response) {
@@ -52,15 +75,13 @@ function sessionMeta(req: Request) {
 
 export async function register(req: Request, res: Response) {
   const { user, accessToken, refreshToken } = await authService.register(req.body, sessionMeta(req));
-  setRefreshCookie(res, refreshToken);
-  res.status(201).json({ user, accessToken });
+  res.status(201).json({ user, accessToken, ...issueRefresh(req, res, refreshToken) });
 }
 
 export async function login(req: Request, res: Response) {
   const { identifier, password } = req.body;
   const { user, accessToken, refreshToken } = await authService.login(identifier, password, sessionMeta(req));
-  setRefreshCookie(res, refreshToken);
-  res.json({ user, accessToken });
+  res.json({ user, accessToken, ...issueRefresh(req, res, refreshToken) });
 }
 
 // ---- Native app (Android/iOS) Google sign-in ------------------------------
@@ -147,19 +168,17 @@ export async function googleAppExchange(req: Request, res: Response) {
     res.status(400).json({ error: 'Invalid or expired sign-in ticket' });
     return;
   }
-  setRefreshCookie(res, entry.refreshToken);
-  res.json({ ok: true, isNew: entry.isNew });
+  res.json({ ok: true, isNew: entry.isNew, ...issueRefresh(req, res, entry.refreshToken) });
 }
 
 export async function refresh(req: Request, res: Response) {
-  const token = req.cookies?.[REFRESH_COOKIE];
-  const { accessToken, refreshToken } = await authService.rotateRefresh(token, sessionMeta(req));
-  setRefreshCookie(res, refreshToken);
-  res.json({ accessToken });
+  const token = readRefreshToken(req);
+  const { accessToken, refreshToken } = await authService.rotateRefresh(token ?? '', sessionMeta(req));
+  res.json({ accessToken, ...issueRefresh(req, res, refreshToken) });
 }
 
 export async function listSessions(req: Request, res: Response) {
-  const sessions = await authService.listSessions(req.userId!, req.cookies?.[REFRESH_COOKIE]);
+  const sessions = await authService.listSessions(req.userId!, readRefreshToken(req));
   res.json({ sessions });
 }
 
@@ -169,12 +188,12 @@ export async function revokeSession(req: Request, res: Response) {
 }
 
 export async function revokeOtherSessions(req: Request, res: Response) {
-  await authService.revokeOtherSessions(req.userId!, req.cookies?.[REFRESH_COOKIE]);
+  await authService.revokeOtherSessions(req.userId!, readRefreshToken(req));
   res.status(204).end();
 }
 
 export async function logout(req: Request, res: Response) {
-  await authService.logout(req.cookies?.[REFRESH_COOKIE]);
+  await authService.logout(readRefreshToken(req));
   clearRefreshCookie(res);
   res.status(204).end();
 }
@@ -200,7 +219,7 @@ export async function changePassword(req: Request, res: Response) {
     req.userId!,
     req.body.currentPassword,
     req.body.newPassword,
-    req.cookies?.[REFRESH_COOKIE],
+    readRefreshToken(req),
   );
   res.json({ message: 'Password changed.' });
 }

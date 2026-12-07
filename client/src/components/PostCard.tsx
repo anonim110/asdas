@@ -15,7 +15,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../lib/api';
+import { api, publicOrigin } from '../lib/api';
 import { haptic } from '../lib/haptics';
 import { getSocket } from '../lib/socket';
 import { useAuth } from '../store/auth';
@@ -463,7 +463,7 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
                   <button
                     onClick={() => {
                       setShareMenu(false);
-                      navigator.clipboard?.writeText(`${window.location.origin}/post/${display.id}`);
+                      navigator.clipboard?.writeText(`${publicOrigin()}/post/${display.id}`);
                       toast(t('linkCopied'), 'success');
                     }}
                     className="flex w-full items-center gap-2 px-4 py-3 text-left font-medium transition hover:bg-violet-50 dark:hover:bg-white/[0.07]"
@@ -478,7 +478,7 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
                           await navigator.share({
                             title: `${display.author.displayName} on Murmur`,
                             text: content ?? 'Check out this post on Murmur',
-                            url: `${window.location.origin}/post/${display.id}`,
+                            url: `${publicOrigin()}/post/${display.id}`,
                           });
                         } catch {
                           /* user dismissed the native sheet */
