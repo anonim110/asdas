@@ -171,10 +171,10 @@ button[aria-label='Create game invite'] {
 
 /* ==========================================================================
    "Liquid Glass" theme (web, desktop and iPhone).
-   Enabled by html.glass — on by default, switchable in Settings → Appearance
+   Enabled by html.liquid — on by default, switchable in Settings → Appearance
    (store/glass.ts, lib/platform.ts). With it off, the flat Murmur look returns.
    ========================================================================== */
-html.glass {
+html.liquid {
   --glass-bg: rgba(255, 255, 255, 0.46);
   --glass-bg-strong: rgba(255, 255, 255, 0.68);
   --glass-border: rgba(255, 255, 255, 0.65);
@@ -189,7 +189,7 @@ html.glass {
   overscroll-behavior-y: none;
 }
 
-html.glass.dark {
+html.liquid.dark {
   --glass-bg: rgba(40, 38, 34, 0.45);
   --glass-bg-strong: rgba(32, 31, 28, 0.72);
   --glass-border: rgba(255, 255, 255, 0.16);
@@ -205,12 +205,12 @@ html.glass.dark {
    and would tile/stretch the gradient instead. */
 /* <html> carries the page colour (see :root/.dark); body must stay transparent
    or its background would cover the fixed gradient layer below. */
-html.glass body,
-html.glass.dark body {
+html.liquid body,
+html.liquid.dark body {
   background-color: transparent;
 }
 
-html.glass body::before {
+html.liquid body::before {
   content: '';
   display: block;
   position: fixed;
@@ -222,42 +222,42 @@ html.glass body::before {
     radial-gradient(60vmax 60vmax at 20% 100%, rgba(120, 140, 200, 0.22), transparent 62%);
 }
 
-html.glass.dark body::before {
+html.liquid.dark body::before {
   background-image: radial-gradient(60vmax 60vmax at 8% 4%, rgba(196, 67, 54, 0.26), transparent 62%),
     radial-gradient(55vmax 55vmax at 105% 34%, rgba(150, 90, 60, 0.18), transparent 60%),
     radial-gradient(60vmax 60vmax at 20% 100%, rgba(70, 90, 160, 0.2), transparent 62%);
 }
 
 /* Thick editorial rules look harsh on glass: make them hairlines. */
-html.glass .empty-state,
-html.glass .section-rule {
+html.liquid .empty-state,
+html.liquid .section-rule {
   border-top-width: 0.5px;
   border-color: var(--glass-edge);
 }
 
 /* Main column becomes see-through so the blobs show behind content. */
-html.glass main {
+html.liquid main {
   background: transparent !important;
   border-color: transparent !important;
 }
 
 /* Feed cards: soft separators instead of hard lines. */
-html.glass .card {
+html.liquid .card {
   border-color: var(--glass-edge);
 }
 
-html.glass .post-card:active {
+html.liquid .post-card:active {
   background: rgba(255, 255, 255, 0.35);
 }
 
-html.glass.dark .post-card:active {
+html.liquid.dark .post-card:active {
   background: rgba(255, 255, 255, 0.05);
 }
 
 /* ---- Buttons: glass capsules ------------------------------------------- */
-html.glass .btn-primary,
-html.glass .btn-outline,
-html.glass .icon-button {
+html.liquid .btn-primary,
+html.liquid .btn-outline,
+html.liquid .icon-button {
   border-radius: 9999px;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -266,7 +266,7 @@ html.glass .icon-button {
   will-change: transform;
 }
 
-html.glass .btn-primary {
+html.liquid .btn-primary {
   color: #fff;
   border: 0.5px solid rgba(255, 255, 255, 0.55);
   background-color: var(--glass-tint);
@@ -275,11 +275,11 @@ html.glass .btn-primary {
   text-shadow: 0 1px 1px rgba(100, 20, 10, 0.3);
 }
 
-html.glass .btn-primary:hover {
+html.liquid .btn-primary:hover {
   background-color: var(--glass-tint);
 }
 
-html.glass .btn-outline {
+html.liquid .btn-outline {
   color: inherit;
   border: 0.5px solid var(--glass-border);
   background-color: var(--glass-bg);
@@ -287,18 +287,18 @@ html.glass .btn-outline {
   box-shadow: var(--glass-hi), var(--glass-shadow);
 }
 
-html.glass .btn-outline:hover {
+html.liquid .btn-outline:hover {
   color: inherit;
   border-color: var(--glass-border);
   background-color: var(--glass-bg-strong);
 }
 
-html.glass.dark .btn-outline:hover {
+html.liquid.dark .btn-outline:hover {
   color: inherit;
   background-color: var(--glass-bg-strong);
 }
 
-html.glass .icon-button {
+html.liquid .icon-button {
   min-height: 2.5rem;
   min-width: 2.5rem;
   border: 0.5px solid transparent;
@@ -306,11 +306,11 @@ html.glass .icon-button {
   opacity: 0.85;
 }
 
-html.glass .icon-button:hover {
+html.liquid .icon-button:hover {
   color: inherit;
 }
 
-html.glass .icon-button:active {
+html.liquid .icon-button:active {
   opacity: 1;
   border-color: var(--glass-border);
   background-color: var(--glass-bg);
@@ -318,8 +318,8 @@ html.glass .icon-button:active {
 }
 
 /* Header back/close buttons read as small glass discs. */
-html.glass .page-header .icon-button,
-html.glass .modal-sheet .icon-button {
+html.liquid .page-header .icon-button,
+html.liquid .modal-sheet .icon-button {
   border-color: var(--glass-border);
   background-color: var(--glass-bg);
   box-shadow: var(--glass-hi), 0 4px 10px -6px rgba(0, 0, 0, 0.3);
@@ -327,29 +327,29 @@ html.glass .modal-sheet .icon-button {
 }
 
 /* Press feedback: squish like a physical glass bead. */
-html.glass .btn-primary:active:not(:disabled),
-html.glass .btn-outline:active:not(:disabled),
-html.glass .icon-button:active:not(:disabled) {
+html.liquid .btn-primary:active:not(:disabled),
+html.liquid .btn-outline:active:not(:disabled),
+html.liquid .icon-button:active:not(:disabled) {
   transform: scale(0.94);
 }
 
-html.glass .btn-primary:active:not(:disabled) {
+html.liquid .btn-primary:active:not(:disabled) {
   box-shadow: var(--glass-hi), 0 3px 8px -4px rgba(196, 67, 54, 0.7);
 }
 
 /* Any other rounded <button> used in the UI (follow/pills/tabs) gets the glass edge too. */
-html.glass button.rounded-full:not(.icon-button):not(.btn-primary):not(.btn-outline) {
+html.liquid button.rounded-full:not(.icon-button):not(.btn-primary):not(.btn-outline) {
   transition: transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
-html.glass button.rounded-full:active {
+html.liquid button.rounded-full:active {
   transform: scale(0.95);
 }
 
 /* ---- Surfaces ------------------------------------------------------------ */
-html.glass .glass,
-html.glass .glass-strong,
-html.glass .panel {
+html.liquid .glass,
+html.liquid .glass-strong,
+html.liquid .panel {
   border: 0.5px solid var(--glass-border);
   border-radius: 1.5rem;
   background-color: var(--glass-bg-strong);
@@ -361,8 +361,8 @@ html.glass .panel {
 
 /* Bars blur through a pseudo-element: backdrop-filter on the bar itself would
    become the containing block for position:fixed menus/modals rendered inside it. */
-html.glass .glass-bar,
-html.glass .page-header {
+html.liquid .glass-bar,
+html.liquid .page-header {
   border-bottom: 0.5px solid var(--glass-edge);
   background-color: transparent !important;
   -webkit-backdrop-filter: none;
@@ -370,13 +370,13 @@ html.glass .page-header {
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.3);
 }
 
-html.glass .glass-bar {
+html.liquid .glass-bar {
   position: relative;
   isolation: isolate;
 }
 
-html.glass .glass-bar::before,
-html.glass .page-header::before {
+html.liquid .glass-bar::before,
+html.liquid .page-header::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -388,12 +388,12 @@ html.glass .page-header::before {
   pointer-events: none;
 }
 
-html.glass .page-header {
+html.liquid .page-header {
   z-index: 20;
 }
 
 /* ---- Inputs ------------------------------------------------------------- */
-html.glass .input {
+html.liquid .input {
   border-radius: 1.25rem;
   border: 0.5px solid var(--glass-border);
   background-color: var(--glass-bg);
@@ -403,12 +403,12 @@ html.glass .input {
   font-size: 16px; /* prevents iOS zoom-on-focus */
 }
 
-html.glass .input:focus {
+html.liquid .input:focus {
   border-color: rgba(196, 67, 54, 0.7);
   box-shadow: 0 0 0 3px rgba(196, 67, 54, 0.22), var(--glass-hi);
 }
 
-html.glass .search-field {
+html.liquid .search-field {
   border: 0.5px solid var(--glass-border);
   border-radius: 9999px;
   padding-inline: 1rem;
@@ -418,19 +418,19 @@ html.glass .search-field {
   box-shadow: var(--glass-hi);
 }
 
-html.glass .search-field:focus-within {
+html.liquid .search-field:focus-within {
   border-color: rgba(196, 67, 54, 0.7);
   box-shadow: 0 0 0 3px rgba(196, 67, 54, 0.2), var(--glass-hi);
 }
 
-html.glass input,
-html.glass textarea,
-html.glass select {
+html.liquid input,
+html.liquid textarea,
+html.liquid select {
   font-size: max(16px, 1em);
 }
 
 /* ---- Floating bottom navigation ----------------------------------------- */
-html.glass .mobile-nav {
+html.liquid .mobile-nav {
   inset-inline: 0.75rem;
   bottom: calc(env(safe-area-inset-bottom) * 0.55 + 0.5rem);
   padding: 0.3rem;
@@ -442,10 +442,11 @@ html.glass .mobile-nav {
   -webkit-backdrop-filter: blur(26px) saturate(190%);
   backdrop-filter: blur(26px) saturate(190%);
   box-shadow: var(--glass-hi), 0 14px 36px -12px rgba(50, 25, 15, 0.45), 0 3px 8px -2px rgba(50, 25, 15, 0.15);
-  animation: glass-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  animation: glass-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+  transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease;
 }
 
-html.glass .mobile-nav-item {
+html.liquid .mobile-nav-item {
   min-height: 3.1rem;
   border-top-width: 0;
   border-radius: 1.6rem;
@@ -453,11 +454,11 @@ html.glass .mobile-nav-item {
   transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1), background-color 0.25s ease, color 0.2s ease;
 }
 
-html.glass .mobile-nav-item:active {
+html.liquid .mobile-nav-item:active {
   transform: scale(0.92);
 }
 
-html.glass .mobile-nav-item.is-active {
+html.liquid .mobile-nav-item.is-active {
   color: #c44336;
   background-color: rgba(255, 255, 255, 0.55);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05));
@@ -465,47 +466,48 @@ html.glass .mobile-nav-item.is-active {
   animation: glass-pop 0.34s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
-html.glass.dark .mobile-nav {
+html.liquid.dark .mobile-nav {
   background-color: rgba(26, 25, 22, 0.66) !important;
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0));
   box-shadow: var(--glass-hi), 0 14px 36px -12px rgba(0, 0, 0, 0.8);
 }
 
-html.glass.dark .mobile-nav-item:not(.is-active) {
+html.liquid.dark .mobile-nav-item:not(.is-active) {
   color: #a8a29e;
 }
 
-html.glass .mobile-nav-item:not(.is-active) {
+html.liquid .mobile-nav-item:not(.is-active) {
   color: #57534e;
 }
 
-html.glass.dark .mobile-nav-item.is-active {
+html.liquid.dark .mobile-nav-item.is-active {
   color: #ff8a7a;
   background-color: rgba(255, 255, 255, 0.14);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0));
 }
 
-html.glass .mobile-content-pad {
+html.liquid .mobile-content-pad {
   padding-bottom: calc(env(safe-area-inset-bottom) + 6rem);
 }
 
-html.glass .mobile-fab {
+html.liquid .mobile-fab {
   position: fixed;
   bottom: calc(env(safe-area-inset-bottom) * 0.55 + 5.4rem);
   right: 1rem;
   height: 3.5rem;
   width: 3.5rem;
-  animation: glass-rise 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.08s both;
+  animation: glass-rise 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.08s backwards;
+  transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease;
 }
 
 /* ---- Modals / sheets / toasts ------------------------------------------- */
-html.glass .modal-backdrop {
+html.liquid .modal-backdrop {
   background-color: rgba(20, 12, 10, 0.32);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
 
-html.glass .modal-sheet {
+html.liquid .modal-sheet {
   border: 0.5px solid var(--glass-border);
   border-radius: 2rem 2rem 0 0;
   background-color: var(--glass-bg-strong) !important;
@@ -516,13 +518,13 @@ html.glass .modal-sheet {
 }
 
 @media (min-width: 640px) {
-  html.glass .modal-sheet {
+  html.liquid .modal-sheet {
     border-radius: 2rem;
   }
 }
 
 /* Grabber pill on top of bottom sheets. */
-html.glass .modal-sheet::before {
+html.liquid .modal-sheet::before {
   content: '';
   display: block;
   width: 2.4rem;
@@ -532,7 +534,7 @@ html.glass .modal-sheet::before {
   background: rgba(120, 110, 100, 0.4);
 }
 
-html.glass .toast-card {
+html.liquid .toast-card {
   border: 0.5px solid var(--glass-border);
   border-radius: 1.5rem;
   background-color: var(--glass-bg-strong) !important;
@@ -541,13 +543,13 @@ html.glass .toast-card {
   box-shadow: var(--glass-hi), var(--glass-shadow);
 }
 
-html.glass .toast-card > span[aria-hidden='true']:first-of-type {
+html.liquid .toast-card > span[aria-hidden='true']:first-of-type {
   display: none;
 }
 
 /* Incoming/active call screen controls are already circular; add the glass sheen. */
-html.glass button.rounded-full[aria-label],
-html.glass .call-btn {
+html.liquid button.rounded-full[aria-label],
+html.liquid .call-btn {
   -webkit-backdrop-filter: blur(16px) saturate(170%);
   backdrop-filter: blur(16px) saturate(170%);
 }
@@ -574,35 +576,35 @@ html.glass .call-btn {
 
 /* Browsers without backdrop-filter get a more opaque surface instead of a washed-out one. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html.glass {
+  html.liquid {
     --glass-bg: rgba(250, 247, 240, 0.92);
     --glass-bg-strong: rgba(250, 247, 240, 0.97);
   }
-  html.glass.dark {
+  html.liquid.dark {
     --glass-bg: rgba(30, 29, 26, 0.94);
     --glass-bg-strong: rgba(28, 27, 24, 0.98);
   }
 }
 
-html.glass [class*='bg-[#f7f4ec]'],
-html.glass [class*='bg-[#f4f1e8]']:not(.page-header) {
+html.liquid [class*='bg-[#f7f4ec]'],
+html.liquid [class*='bg-[#f4f1e8]']:not(.page-header) {
   background-color: transparent !important;
 }
 
 /* ---- Desktop web: glass sidebar, content column and right rail ----------- */
 @media (min-width: 1024px) {
-  html.glass .desk-sidebar,
-  html.glass .right-rail,
-  html.glass .right-rail-search {
+  html.liquid .desk-sidebar,
+  html.liquid .right-rail,
+  html.liquid .right-rail-search {
     background: transparent !important;
     border-color: transparent !important;
   }
 
-  html.glass .desk-sidebar {
+  html.liquid .desk-sidebar {
     padding-block: 1rem;
   }
 
-  html.glass .desk-sidebar-inner {
+  html.liquid .desk-sidebar-inner {
     display: flex;
     height: 100%;
     flex-direction: column;
@@ -618,61 +620,61 @@ html.glass [class*='bg-[#f4f1e8]']:not(.page-header) {
     animation: glass-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
   }
 
-  html.glass .desk-nav-item {
+  html.liquid .desk-nav-item {
     border-left-width: 0 !important;
     border-radius: 9999px;
     transition: transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1), background-color 0.2s ease, color 0.2s ease;
   }
 
-  html.glass .desk-nav-item:hover {
+  html.liquid .desk-nav-item:hover {
     background-color: rgba(255, 255, 255, 0.45);
   }
 
-  html.glass.dark .desk-nav-item:hover {
+  html.liquid.dark .desk-nav-item:hover {
     background-color: rgba(255, 255, 255, 0.07);
   }
 
-  html.glass .desk-nav-item:active {
+  html.liquid .desk-nav-item:active {
     transform: scale(0.96);
   }
 
-  html.glass .desk-nav-item.is-active {
+  html.liquid .desk-nav-item.is-active {
     color: #c44336 !important;
     background-color: rgba(255, 255, 255, 0.62);
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.05));
     box-shadow: var(--glass-hi), 0 4px 12px -6px rgba(0, 0, 0, 0.3);
   }
 
-  html.glass.dark .desk-nav-item.is-active {
+  html.liquid.dark .desk-nav-item.is-active {
     color: #ff8a7a !important;
     background-color: rgba(255, 255, 255, 0.12);
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0));
   }
 
-  html.glass .desk-divider {
+  html.liquid .desk-divider {
     border-color: var(--glass-edge) !important;
   }
 
-  html.glass .desk-brand-mark {
+  html.liquid .desk-brand-mark {
     border-radius: 0.8rem;
     background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%);
     box-shadow: var(--glass-hi), 0 6px 14px -6px rgba(196, 67, 54, 0.7);
   }
 
-  html.glass .desk-account {
+  html.liquid .desk-account {
     border-radius: 9999px;
   }
 
-  html.glass .desk-account:hover {
+  html.liquid .desk-account:hover {
     background-color: rgba(255, 255, 255, 0.45) !important;
   }
 
-  html.glass.dark .desk-account:hover {
+  html.liquid.dark .desk-account:hover {
     background-color: rgba(255, 255, 255, 0.07) !important;
   }
 
   /* Centre column: a single frosted sheet floating between the rails. */
-  html.glass main.app-main {
+  html.liquid main.app-main {
     margin-block: 1rem;
     min-height: calc(100dvh - 2rem);
     border: 0.5px solid var(--glass-border) !important;
@@ -684,15 +686,15 @@ html.glass [class*='bg-[#f4f1e8]']:not(.page-header) {
     box-shadow: var(--glass-hi), var(--glass-shadow);
   }
 
-  html.glass main.app-main .page-header {
+  html.liquid main.app-main .page-header {
     border-radius: 1.75rem 1.75rem 0 0;
   }
 
-  html.glass .right-rail {
+  html.liquid .right-rail {
     padding-top: 1rem;
   }
 
-  html.glass .rail-section {
+  html.liquid .rail-section {
     margin-top: 1rem;
     padding: 1rem 1.1rem;
     border: 0.5px solid var(--glass-border) !important;
@@ -704,23 +706,84 @@ html.glass [class*='bg-[#f4f1e8]']:not(.page-header) {
     box-shadow: var(--glass-hi), var(--glass-shadow);
   }
 
-  html.glass .rail-section > * {
+  html.liquid .rail-section > * {
     border-color: var(--glass-edge) !important;
   }
 }
 
 /* Hover lift for pointer devices (web). */
 @media (hover: hover) {
-  html.glass .btn-primary:hover:not(:disabled),
-  html.glass .btn-outline:hover:not(:disabled) {
+  html.liquid .btn-primary:hover:not(:disabled),
+  html.liquid .btn-outline:hover:not(:disabled) {
     transform: translateY(-1px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.glass *,
-  html.glass *::before {
+  html.liquid *,
+  html.liquid *::before {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ---- Phone ergonomics (all themes) -------------------------------------- */
+/* Bottom bar + compose button slide away while scrolling down. */
+html.nav-hidden .mobile-nav {
+  transform: translateY(calc(100% + 1.5rem + env(safe-area-inset-bottom)));
+  opacity: 0;
+}
+
+html.nav-hidden .mobile-fab {
+  transform: translateY(calc(100% + 6rem + env(safe-area-inset-bottom))) scale(0.8);
+  opacity: 0;
+}
+
+.mobile-nav,
+.mobile-fab {
+  transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease;
+}
+
+.ptr-bubble {
+  border: 1px solid var(--line);
+  background: var(--surface-strong);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.35);
+  color: var(--ink);
+}
+
+html.liquid .ptr-bubble {
+  border: 0.5px solid var(--glass-border);
+  background-color: var(--glass-bg-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-hi), var(--glass-shadow);
+}
+
+/* No grey flash on tap, no text-selection callouts on controls, comfy touch targets. */
+@media (pointer: coarse) {
+  button,
+  a,
+  [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .icon-button {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+html.native body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.native input,
+html.native textarea,
+html.native [contenteditable='true'],
+html.native .post-card p {
+  -webkit-user-select: text;
+  user-select: text;
 }

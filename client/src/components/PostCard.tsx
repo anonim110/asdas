@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Heart,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { haptic } from '../lib/haptics';
 import { getSocket } from '../lib/socket';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
@@ -111,9 +112,38 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
     };
   }, [display.id, subscribeRealtime]);
 
-  async function toggleLike(e: React.MouseEvent) {
-    e.stopPropagation();
+  // Double-tap a post on a touch screen to like it (single tap still opens it).
+  const tapRef = useRef<{ time: number; timer: number | null; touch: boolean }>({ time: 0, timer: null, touch: false });
+  const [bigHeart, setBigHeart] = useState(false);
+
+  function onCardClick() {
+    const tap = tapRef.current;
+    if (!tap.touch) {
+      navigate(`/post/${display.id}`);
+      return;
+    }
+    const now = Date.now();
+    if (now - tap.time < 300 && tap.timer) {
+      window.clearTimeout(tap.timer);
+      tap.timer = null;
+      tap.time = 0;
+      setBigHeart(true);
+      window.setTimeout(() => setBigHeart(false), 750);
+      haptic('medium');
+      if (!viewer.liked) void toggleLike();
+      return;
+    }
+    tap.time = now;
+    tap.timer = window.setTimeout(() => {
+      tap.timer = null;
+      navigate(`/post/${display.id}`);
+    }, 260);
+  }
+
+  async function toggleLike(e?: React.MouseEvent) {
+    e?.stopPropagation();
     const next = !viewer.liked;
+    if (e) haptic('light');
     if (next) {
       setLikeBurst(true);
       setTimeout(() => setLikeBurst(false), 500);
@@ -181,10 +211,18 @@ export function PostCard({ post, onDeleted, subscribeRealtime, showThreadLine, i
 
   return (
     <article
-      onClick={() => navigate(`/post/${display.id}`)}
+      onPointerDown={(e) => {
+        tapRef.current.touch = e.pointerType === 'touch';
+      }}
+      onClick={onCardClick}
       style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
-      className="post-card card animate-feed-enter cursor-pointer px-4 py-4"
+      className="post-card card animate-feed-enter relative cursor-pointer px-4 py-4"
     >
+      {bigHeart && (
+        <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" aria-hidden="true">
+          <Heart size={84} fill="currentColor" className="animate-heart-burst text-brand drop-shadow-[0_6px_18px_rgba(196,67,54,0.55)]" />
+        </span>
+      )}
       {isRepost && (
         <div className="mb-2 flex items-center gap-2 pl-6 text-sm font-medium text-slate-500 dark:text-slate-400">
           <Repeat2 size={15} />

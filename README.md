@@ -376,11 +376,11 @@ automatically. Existing local files are left unchanged.
 - The ranking algorithm in `feed.service.ts` is deliberately simple
   (engagement with time decay) and is a good place to iterate.
 
-## iPhone app (glass UI + IPA)
+## Mobile apps (glass UI, IPA + APK)
 
 The client uses a translucent "liquid glass" theme on every platform (desktop web, mobile web,
 iPhone app): capsule buttons, floating glass sidebar / tab bar / right rail, frosted sheets and
-toasts (`html.glass` styles in `client/src/index.css`, switch in `client/src/store/glass.ts`).
+toasts (`html.liquid` styles in `client/src/index.css`, switch in `client/src/store/glass.ts`).
 Users can turn it off in Settings → Appearance ("Classic interface").
 
 The native app is a Capacitor wrapper (`client/capacitor.config.ts`) around the deployed site.
@@ -390,6 +390,15 @@ and to the rolling `ios-latest` pre-release. Install it with AltStore, Sideloadl
 or re-sign it with your own Apple certificate. The app opens `MURMUR_URL`
 (default `https://murmur-social.onrender.com`), so UI changes reach the app once deployed.
 Note: Google sign-in is blocked by Google inside embedded web views; use email/password in the app.
+
+Android: *Actions → Build Android APK* produces `Murmur.apk` (artifact + rolling `android-latest`
+pre-release). It is signed with the committed debug keystore
+(`client/android-resources/murmur-debug.keystore`, password `android`) so updates install over
+the previous build; use your own key for Google Play.
+
+Phone features: pull-to-refresh, bottom bar hides while scrolling down, tap the active tab to
+jump to the top (tap again to refresh), double-tap a post to like it, haptic feedback, swipe
+from the left edge to go back (apps), status bar follows the theme (apps).
 
 ## Communities
 

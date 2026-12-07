@@ -30,7 +30,7 @@ export function glassPreference(): boolean {
 }
 
 export function setGlassClass(on: boolean) {
-  document.documentElement.classList.toggle('glass', on);
+  document.documentElement.classList.toggle('liquid', on);
 }
 
 export function applyPlatformClasses() {

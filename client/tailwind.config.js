@@ -26,6 +26,13 @@ export default {
         lift: '0 8px 18px -16px rgba(0, 0, 0, 0.45)',
       },
       keyframes: {
+        'heart-burst': {
+          '0%': { opacity: '0', transform: 'scale(0.3)' },
+          '25%': { opacity: '1', transform: 'scale(1.15)' },
+          '45%': { transform: 'scale(0.95)' },
+          '70%': { opacity: '1', transform: 'scale(1)' },
+          '100%': { opacity: '0', transform: 'scale(1.25) translateY(-14px)' },
+        },
         'fade-in': {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
@@ -150,6 +157,7 @@ export default {
         },
       },
       animation: {
+        'heart-burst': 'heart-burst 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.2) both',
         'fade-in': 'fade-in 0.2s ease-out',
         'page-enter': 'page-enter 0.16s ease-out',
         'feed-enter': 'feed-enter 0.2s ease-out both',

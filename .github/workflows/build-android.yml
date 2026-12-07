@@ -1,0 +1,110 @@
+name: Build Android APK
+
+# Builds Murmur.apk (Capacitor shell around the web app). Signed with the
+# repo's debug keystore (client/android-resources/murmur-debug.keystore), so
+# new builds install over old ones. Not meant for Google Play.
+# Download from the run's Artifacts or the rolling "android-latest" pre-release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      murmur_url:
+        description: 'URL of the deployed Murmur site the app should open'
+        required: false
+        default: 'https://murmur-social.onrender.com'
+  push:
+    branches: [main, 'improve/**']
+    paths:
+      - 'client/**'
+      - '.github/workflows/build-android.yml'
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MURMUR_URL: ${{ inputs.murmur_url || 'https://murmur-social.onrender.com' }}
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+
+      - name: Build web app (fallback bundle)
+        run: npm run build
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Icons, permissions, signing
+        run: |
+          set -e
+          RES=android/app/src/main/res
+          rm -rf "$RES"/mipmap-anydpi-v26
+          cp -R android-resources/res/. "$RES"/
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          for perm in CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS VIBRATE POST_NOTIFICATIONS; do
+            grep -q "android.permission.$perm\"" "$MANIFEST" || \
+              sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$perm\" />\n</manifest>#" "$MANIFEST"
+          done
+          grep -q 'android.hardware.camera"' "$MANIFEST" || \
+            sed -i 's#</manifest>#    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' "$MANIFEST"
+          mkdir -p ~/.android
+          cp android-resources/murmur-debug.keystore ~/.android/debug.keystore
+          cat "$MANIFEST"
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: client/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          mkdir -p ../apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../apk/Murmur.apk
+          ls -lh ../apk/Murmur.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Murmur-apk
+          path: client/apk/Murmur.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish rolling release (android-latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          gh release delete android-latest --cleanup-tag --yes || true
+          gh release create android-latest client/apk/Murmur.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Murmur Android (APK)" \
+            --notes "APK built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Opens ${MURMUR_URL}. Allow installing from unknown sources, then open the file."

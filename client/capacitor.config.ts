@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 /**
- * iOS shell for Murmur.
+ * iOS / Android shell for Murmur.
  *
  * The app loads the deployed Murmur site (server.url) inside WKWebView instead of
  * a bundled copy. That keeps the login cookie first-party (a bundled
@@ -9,7 +9,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * cookie to iOS ITP) and means UI/server updates ship without a new IPA.
  * `dist/` is still bundled as an offline fallback / required webDir.
  *
- * Override the target with MURMUR_URL when running `npx cap sync ios`.
+ * Override the target with MURMUR_URL when running `npx cap sync`.
  */
 const serverUrl = (process.env.MURMUR_URL || 'https://murmur-social.onrender.com').replace(/\/+$/, '');
 const host = new URL(serverUrl).host;
@@ -30,6 +30,16 @@ const config: CapacitorConfig = {
     allowsLinkPreview: false,
     scrollEnabled: true,
     limitsNavigationsToAppBoundDomains: false,
+  },
+  android: {
+    backgroundColor: '#0d0d0b',
+    allowMixedContent: false,
+    captureInput: true,
+  },
+  plugins: {
+    StatusBar: {
+      overlaysWebView: true,
+    },
   },
 };
 

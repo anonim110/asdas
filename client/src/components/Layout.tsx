@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { MobileEnhancements } from './MobileEnhancements';
+import { haptic } from '../lib/haptics';
 import {
   Home,
   Hash,
@@ -51,6 +54,16 @@ export function Layout() {
 
   const isMessagesRoute = location.pathname.startsWith('/messages');
   const isChatRoute = /^\/messages\/[^/]+/.test(location.pathname);
+  const queryClient = useQueryClient();
+
+  // Tapping the tab you're already on scrolls to the top; tapping again at the top refreshes.
+  function onTabTap(to: string, e: React.MouseEvent) {
+    haptic('light');
+    if (location.pathname !== to) return;
+    e.preventDefault();
+    if (window.scrollY > 4) window.scrollTo({ top: 0, behavior: 'smooth' });
+    else void queryClient.refetchQueries({ type: 'active' });
+  }
   const showMobileComposer = !isChatRoute && location.pathname !== '/home' && !isMessagesRoute;
 
   useEffect(() => {
@@ -104,6 +117,7 @@ export function Layout() {
   return (
     <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[1320px] overflow-x-clip">
       <RealtimeBridge />
+      <MobileEnhancements disabled={isChatRoute} />
 
       <header className="desk-sidebar sticky top-0 hidden h-screen w-[78px] shrink-0 flex-col justify-between border-r border-stone-300 bg-[#eeeae0] px-2 py-4 dark:border-white/10 dark:bg-[#0d0d0b] lg:flex xl:w-[248px] xl:px-4">
         <div className="desk-sidebar-inner flex h-full flex-col justify-between">
@@ -124,6 +138,7 @@ export function Layout() {
               <NavLink
                 key={item.to}
                 to={item.to}
+                onClick={(e) => onTabTap(item.to, e)}
                 className={({ isActive }) =>
                   `desk-nav-item group relative flex min-h-12 items-center gap-3 border-l-2 px-3 py-2.5 text-[15px] transition-colors xl:w-full ${
                     isActive ? 'is-active ' : ''
@@ -222,6 +237,7 @@ export function Layout() {
             <NavLink
               key={item.to}
               to={item.to}
+              onClick={(e) => onTabTap(item.to, e)}
               className={({ isActive }) =>
                 `mobile-nav-item relative flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 text-[10px] font-bold ${
                   isActive ? 'is-active ' : ''
@@ -246,7 +262,10 @@ export function Layout() {
 
           <button
             type="button"
-            onClick={() => setMobileMenu(true)}
+            onClick={() => {
+              haptic('light');
+              setMobileMenu(true);
+            }}
             className="mobile-nav-item flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-[10px] font-bold text-stone-500 dark:text-stone-500"
             aria-label="Open account menu"
           >
@@ -258,7 +277,10 @@ export function Layout() {
 
       {showMobileComposer && (
         <button
-          onClick={() => setCompose(true)}
+          onClick={() => {
+            haptic('medium');
+            setCompose(true);
+          }}
           className="btn-primary mobile-fab fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] right-3 z-40 h-12 w-12 px-0 lg:hidden"
           aria-label="Create post"
         >
