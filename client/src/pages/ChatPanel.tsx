@@ -34,6 +34,14 @@ import type { Conversation, Media, Message } from '../types';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '😮', '😢'];
 
+/** Union of two chronologically sorted lists, newer copies win, sorted by time. */
+function mergeMessages(base: Message[], extra: Message[]): Message[] {
+  const byId = new Map<string, Message>();
+  for (const m of base) byId.set(m.id, m);
+  for (const m of extra) byId.set(m.id, m);
+  return [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+}
+
 export function ChatPanel({ conversation }: { conversation: Conversation }) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -79,7 +87,10 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   const circlePreviewRef = useRef<HTMLVideoElement>(null);
 
   const online = usePresence((s) => s.online[conversation.other.id]);
-  const lastSeen = usePresence((s) => s.lastSeen[conversation.other.id]) ?? conversation.other.lastSeenAt;
+  const knownLastSeen = usePresence((s) => s.lastSeen[conversation.other.id]) ?? conversation.other.lastSeenAt;
+  // Until the server has told us whether they're online, show nothing rather than
+  // a stale "last seen" that would flip to "online" a moment later.
+  const lastSeen = online === false ? knownLastSeen : undefined;
 
   useEffect(() => {
     usePresence.getState().request([conversation.other.id]);
@@ -136,7 +147,8 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
       .get<{ items: Message[]; nextCursor: string | null }>(`/conversations/${conversation.id}/messages`)
       .then(({ data }) => {
         if (!active) return;
-        setMessages([...data.items].reverse());
+        // Keep anything that arrived over the socket while this request was in flight.
+        setMessages((prev) => mergeMessages([...data.items].reverse(), prev));
         setNextCursor(data.nextCursor);
         setReplyTo(null);
         setEditing(null);
@@ -204,11 +216,41 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
       );
     };
 
+    // After a reconnect or when the tab/app comes back, fetch the latest page and
+    // merge it in, so messages sent while we were disconnected show up without a reload.
+    const resync = () => {
+      api
+        .get<{ items: Message[]; nextCursor: string | null }>(`/conversations/${conversation.id}/messages`)
+        .then(({ data }) => {
+          setMessages((prev) => mergeMessages(prev, [...data.items].reverse()));
+          if (data.items.some((m) => m.senderId !== me?.id && !m.readAt)) {
+            socket.emit('dm:read', { conversationId: conversation.id });
+            api.post(`/conversations/${conversation.id}/read`).then(() => clearUnreadForActiveConversation()).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    };
+    let seenConnect = socket.connected;
+    const onConnect = () => {
+      if (!seenConnect) {
+        seenConnect = true;
+        return;
+      }
+      resync();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') resync();
+    };
+    socket.on('connect', onConnect);
+    document.addEventListener('visibilitychange', onVisible);
+
     socket.on('dm:new', onNew);
     socket.on('dm:read', onRead);
     socket.on('dm:typing', onTyping);
     socket.on('dm:update', onUpdate);
     return () => {
+      socket.off('connect', onConnect);
+      document.removeEventListener('visibilitychange', onVisible);
       socket.off('dm:new', onNew);
       socket.off('dm:read', onRead);
       socket.off('dm:typing', onTyping);

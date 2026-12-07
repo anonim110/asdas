@@ -125,8 +125,19 @@ export function RealtimeBridge() {
 
     const onPresenceUpdate = (p: { userId: string; online: boolean; lastSeenAt?: string }) =>
       usePresence.getState().setOnline(p.userId, p.online, p.lastSeenAt);
-    const onPresenceState = (p: { online: string[]; activities?: Record<string, string> }) =>
-      usePresence.getState().setOnlineList(p.online, p.activities);
+    const onPresenceState = (p: { online: string[]; activities?: Record<string, string>; requested?: string[] }) =>
+      usePresence.getState().setOnlineList(p.online, p.activities, p.requested);
+    // (Re)connected: re-subscribe to presence and catch up on anything missed.
+    let firstConnect = true;
+    const onConnect = () => {
+      usePresence.getState().resubscribe();
+      if (firstConnect) {
+        firstConnect = false;
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    };
     const onActivityUpdate = (p: { userId: string; game: string | null }) =>
       usePresence.getState().setActivity(p.userId, p.game);
 
@@ -136,6 +147,8 @@ export function RealtimeBridge() {
     socket.on('dm:read', onDmRead);
     socket.on('presence:update', onPresenceUpdate);
     socket.on('presence:state', onPresenceState);
+    socket.on('connect', onConnect);
+    if (socket.connected) onConnect();
     socket.on('activity:update', onActivityUpdate);
 
     return () => {
@@ -147,6 +160,7 @@ export function RealtimeBridge() {
       s?.off('dm:read', onDmRead);
       s?.off('presence:update', onPresenceUpdate);
       s?.off('presence:state', onPresenceState);
+      s?.off('connect', onConnect);
       s?.off('activity:update', onActivityUpdate);
     };
   }, [me?.id, queryClient, setNotifUnread, setDmUnread]);

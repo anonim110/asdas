@@ -53,6 +53,11 @@ async function canInteract(userId: string, otherId: string): Promise<boolean> {
 // Initialises Socket.io on top of the existing HTTP server.
 // Authentication: the client passes its access token via `auth.token` in the
 // handshake; we verify it and attach the user id to the socket.
+
+// Presence: delay "offline" so reconnects inside this window are invisible.
+const OFFLINE_GRACE_MS = 12_000;
+const pendingOffline = new Map<string, ReturnType<typeof setTimeout>>();
+
 export function initSockets(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     cors: { origin: env.clientUrls, credentials: true },
@@ -82,7 +87,15 @@ export function initSockets(httpServer: HttpServer): Server {
     // Presence: announce online status on the first connection for this user,
     // but only to sockets that asked about them (never a global broadcast).
     if (addConnection(userId)) {
-      io.to(presenceRoom(userId)).emit('presence:update', { userId, online: true });
+      const pending = pendingOffline.get(userId);
+      if (pending) {
+        // Came back within the grace period (reload, flaky mobile network):
+        // watchers never saw them go offline, so there is nothing to announce.
+        clearTimeout(pending);
+        pendingOffline.delete(userId);
+      } else {
+        io.to(presenceRoom(userId)).emit('presence:update', { userId, online: true });
+      }
     }
 
     // Subscribe to presence for a set of users and reply with who is online.
@@ -189,10 +202,17 @@ export function initSockets(httpServer: HttpServer): Server {
       // Presence: on the user's last disconnect, persist "last seen" and
       // broadcast that they went offline.
       if (removeConnection(userId)) {
-        const lastSeenAt = new Date();
         handleCallParticipantDisconnect(io, userId);
-        await prisma.user.update({ where: { id: userId }, data: { lastSeenAt } }).catch(() => {});
-        io.to(presenceRoom(userId)).emit('presence:update', { userId, online: false, lastSeenAt });
+        // Only announce "offline" if they stay away for a few seconds, so page
+        // reloads and short network drops don't make the status flicker.
+        const lastSeenAt = new Date();
+        const timer = setTimeout(async () => {
+          pendingOffline.delete(userId);
+          if (isOnline(userId)) return;
+          await prisma.user.update({ where: { id: userId }, data: { lastSeenAt } }).catch(() => {});
+          io.to(presenceRoom(userId)).emit('presence:update', { userId, online: false, lastSeenAt });
+        }, OFFLINE_GRACE_MS);
+        pendingOffline.set(userId, timer);
       }
     });
   });

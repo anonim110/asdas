@@ -53,7 +53,7 @@ api.interceptors.request.use((config) => {
 // --- Single-flight refresh: queue requests while a refresh is in progress ---
 let refreshing: Promise<string> | null = null;
 
-async function refreshAccessToken(): Promise<string> {
+export async function refreshAccessToken(): Promise<string> {
   if (!refreshing) {
     refreshing = axios
       .post<{ accessToken: string }>(`${API_ORIGIN}/api/auth/refresh`, null, { withCredentials: true })

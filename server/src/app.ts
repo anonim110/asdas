@@ -88,7 +88,12 @@ export function createApp() {
   app.use(uploadPublicPath, notFoundHandler);
 
   // Apply the global rate limiter to the API surface.
-  app.use('/api', globalLimiter, routes);
+  // API responses are per-user and live: never let a browser, WebView or proxy cache them.
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+app.use('/api', globalLimiter, routes);
   app.use('/api', notFoundHandler);
 
   // In production the React build is served from the same origin as the API.

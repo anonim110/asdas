@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileEnhancements } from './MobileEnhancements';
+import { CallOverlay } from './CallOverlay';
 import { haptic } from '../lib/haptics';
 import {
   Home,
@@ -118,6 +119,7 @@ export function Layout() {
     <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[1320px] overflow-x-clip">
       <RealtimeBridge />
       <MobileEnhancements disabled={isChatRoute} />
+      <CallOverlay />
 
       <header className="desk-sidebar sticky top-0 hidden h-screen w-[78px] shrink-0 flex-col justify-between border-r border-stone-300 bg-[#eeeae0] px-2 py-4 dark:border-white/10 dark:bg-[#0d0d0b] lg:flex xl:w-[248px] xl:px-4">
         <div className="desk-sidebar-inner flex h-full flex-col justify-between">

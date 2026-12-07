@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { API_ORIGIN, getAccessToken } from './api';
+import { API_ORIGIN, getAccessToken, refreshAccessToken } from './api';
 
 let socket: Socket | null = null;
 
@@ -29,6 +29,39 @@ export function connectSocket(): Socket {
   socket.on('reconnect_attempt', () => {
     if (socket) socket.auth = { token: getAccessToken() };
   });
+  // When the server rejects the handshake (expired access token after a long
+  // disconnect), Socket.io gives up for good — realtime would stay dead until a
+  // page reload. Refresh the token and reconnect ourselves instead.
+  let authRetry: ReturnType<typeof setTimeout> | undefined;
+  let authFailures = 0;
+  socket.on('connect_error', (err) => {
+    const s = socket;
+    if (!s || s.active) return; // transport errors: Socket.io retries on its own
+    if (!/token|auth/i.test(err.message)) return;
+    clearTimeout(authRetry);
+    const delay = Math.min(30_000, 1_000 * 2 ** authFailures++);
+    authRetry = setTimeout(() => {
+      refreshAccessToken()
+        .then((token) => {
+          if (socket !== s) return;
+          s.auth = { token };
+          s.connect();
+        })
+        .catch(() => undefined); // refresh failed → the auth layer logs the user out
+    }, delay);
+  });
+  socket.on('connect', () => {
+    authFailures = 0;
+  });
+  // Coming back to the tab / app: make sure we're connected.
+  const wake = () => {
+    if (document.visibilityState === 'visible' && socket && !socket.connected) {
+      socket.auth = { token: getAccessToken() };
+      socket.connect();
+    }
+  };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', wake);
   return socket;
 }
 
