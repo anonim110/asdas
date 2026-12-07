@@ -34,7 +34,7 @@ export function Lightbox({ media, startIndex = 0, onClose }: Props) {
       className="fixed inset-0 z-[70] flex animate-fade-in items-center justify-center bg-black/90"
       onClick={onClose}
     >
-      <button onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20">
+      <button onClick={onClose} className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-10 rounded-full bg-white/10 p-3 text-white hover:bg-white/20" aria-label="Close">
         <X size={22} />
       </button>
 

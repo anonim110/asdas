@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileEnhancements } from './MobileEnhancements';
 import { CallOverlay } from './CallOverlay';
+import { TabBar } from './TabBar';
 import { haptic } from '../lib/haptics';
 import {
   Home,
@@ -16,7 +17,6 @@ import {
   LogOut,
   MoreHorizontal,
   Search,
-  Menu,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../store/auth';
@@ -234,46 +234,20 @@ export function Layout() {
       <RightSidebar />
 
       {!isChatRoute && (
-        <nav className="mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-stone-300 bg-[#eeeae0] pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-white/10 dark:bg-[#0d0d0b]">
-          {mobileItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={(e) => onTabTap(item.to, e)}
-              className={({ isActive }) =>
-                `mobile-nav-item relative flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 text-[10px] font-bold ${
-                  isActive ? 'is-active ' : ''
-                }${
-                  isActive
-                    ? 'border-brand text-stone-950 dark:text-white'
-                    : 'border-transparent text-stone-500 dark:text-stone-500'
-                }`
-              }
-            >
-              <span className="relative">
-                <item.icon size={21} />
-                {!!item.badge && item.badge > 0 && (
-                  <span className="absolute -right-2 -top-1 h-2 w-2 bg-brand" />
-                )}
-              </span>
-              <span className="max-w-full truncate px-1">
-                {item.to === '/notifications' ? t('navAlerts') : item.label}
-              </span>
-            </NavLink>
-          ))}
-
-          <button
-            type="button"
-            onClick={() => {
+        <nav className="mobile-nav fixed inset-x-0 bottom-0 z-40 lg:hidden" aria-label="Main">
+          <TabBar
+            items={mobileItems.map((item) => ({
+              ...item,
+              label: item.to === '/notifications' ? t('navAlerts') : item.label,
+            }))}
+            onReselect={onTabTap}
+            sideLabel={t('navMore')}
+            onSide={() => {
               haptic('light');
               setMobileMenu(true);
             }}
-            className="mobile-nav-item flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-[10px] font-bold text-stone-500 dark:text-stone-500"
-            aria-label="Open account menu"
-          >
-            <Menu size={21} />
-            <span>{t('navMore')}</span>
-          </button>
+            side={<Avatar user={user} size="sm" linkable={false} />}
+          />
         </nav>
       )}
 

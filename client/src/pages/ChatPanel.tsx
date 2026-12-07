@@ -543,12 +543,12 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
 
   return (
     <div className="relative flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden">
-      <div className="glass-bar safe-top z-10 flex min-h-16 shrink-0 items-center gap-2 px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
+      <div className="glass-bar z-10 flex min-h-16 shrink-0 items-center gap-2 px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:gap-3 sm:px-4 sm:pb-3 sm:pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <Link to="/messages" className="-ml-1 icon-button md:hidden" aria-label="Back to conversations">
           <ArrowLeft size={20} />
         </Link>
         <Avatar user={conversation.other} showPresence />
-        <div className="min-w-0 flex-1">
+        <Link to={`/${conversation.other.username}`} className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <p className="truncate font-extrabold text-slate-950 dark:text-white">{conversation.other.displayName}</p>
             <GameStatus userId={conversation.other.id} status={conversation.other.gameStatus} />
@@ -562,7 +562,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
               `@${conversation.other.username}`
             )}
           </p>
-        </div>
+        </Link>
 
         {/* Voice / video call this friend */}
         <div className="flex shrink-0 items-center">

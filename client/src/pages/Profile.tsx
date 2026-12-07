@@ -7,6 +7,7 @@ import { toast } from '../store/toast';
 import { usePresence } from '../store/presence';
 import { joinedDate, compactNumber } from '../lib/format';
 import { PageHeader } from '../components/PageHeader';
+import { Lightbox } from '../components/Lightbox';
 import { Avatar } from '../components/Avatar';
 import { Dismiss } from '../components/Dismiss';
 import { FollowButton } from '../components/FollowButton';
@@ -24,6 +25,7 @@ export function Profile() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('posts');
   const [menu, setMenu] = useState(false);
+  const [viewer, setViewer] = useState<string | null>(null);
 
   const { data: profile, isLoading, isError, refetch } = useQuery({
     queryKey: ['profile', username],
@@ -79,18 +81,22 @@ export function Profile() {
 
       <div className="h-36 w-full bg-stone-300 sm:h-48 dark:bg-stone-800">
         {profile.bannerUrl && (
-          <img
-            src={profile.bannerUrl}
-            alt=""
-            className="h-full w-full animate-avatar-reveal object-cover"
-          />
+          <button type="button" className="block h-full w-full" onClick={() => setViewer(profile.bannerUrl!)} aria-label="Open banner">
+            <img src={profile.bannerUrl} alt="" className="h-full w-full animate-avatar-reveal object-cover" />
+          </button>
         )}
       </div>
 
       <div className="px-4">
         <div className="flex items-start justify-between">
-          <div className="-mt-16">
-            <Avatar user={profile} size="xl" linkable={false} showPresence />
+          <div className="relative z-10 -mt-16">
+            {profile.avatarUrl ? (
+              <button type="button" className="block rounded-full" onClick={() => setViewer(profile.avatarUrl!)} aria-label="Open profile photo">
+                <Avatar user={profile} size="xl" linkable={false} showPresence />
+              </button>
+            ) : (
+              <Avatar user={profile} size="xl" linkable={false} showPresence />
+            )}
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5">
@@ -241,6 +247,12 @@ export function Profile() {
             emptyText={`No ${tab} yet.`}
           />
         </>
+      )}
+      {viewer && (
+        <Lightbox
+          media={[{ id: 'profile-photo', url: viewer, type: 'IMAGE', width: null, height: null }]}
+          onClose={() => setViewer(null)}
+        />
       )}
     </div>
   );
