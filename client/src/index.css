@@ -970,3 +970,31 @@ html.native-tabbar .mobile-content-pad {
 html.native-tabbar .mobile-fab {
   bottom: calc(var(--native-tabbar-h, 90px) + 0.75rem) !important;
 }
+
+/* iPhone app: buttons marked data-glass are drawn by the native UIGlassEffect
+   layer (lib/nativeGlass.ts). The HTML button stays in place, invisible, and
+   still receives every tap / hold. */
+html.native-glass [data-glass] {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: transparent !important;
+  text-shadow: none !important;
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+html.native-glass [data-glass] > * {
+  visibility: hidden !important;
+}
+
+html.native-glass .call-controls {
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

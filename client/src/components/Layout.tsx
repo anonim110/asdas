@@ -316,6 +316,9 @@ export function Layout() {
           }}
           className="btn-primary mobile-fab fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] right-3 z-40 h-12 w-12 px-0 lg:hidden"
           aria-label="Create post"
+          data-glass="square.and.pencil"
+          data-glass-tint="brand"
+          data-glass-size="20"
         >
           <Feather size={20} />
         </button>

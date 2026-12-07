@@ -5,6 +5,7 @@ import Capacitor
 final class MurmurBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NativeTabBarPlugin())
+        bridge?.registerPluginInstance(GlassOverlayPlugin())
     }
 }
 

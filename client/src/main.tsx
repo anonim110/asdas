@@ -9,6 +9,7 @@ import './index.css';
 import { applyPlatformClasses } from './lib/platform';
 import { initNativeAuth } from './lib/nativeAuth';
 import { restoreNativeSession } from './lib/nativeSession';
+import { startNativeGlass } from './lib/nativeGlass';
 
 applyPlatformClasses();
 initNativeAuth();
@@ -35,4 +36,6 @@ void restoreNativeSession().finally(() => {
       </QueryClientProvider>
     </React.StrictMode>,
   );
+  // iPhone app: real Liquid Glass for floating buttons.
+  startNativeGlass();
 });

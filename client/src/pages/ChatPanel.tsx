@@ -544,11 +544,21 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
   return (
     <div className="relative flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden">
       <div className="glass-bar z-10 flex min-h-16 shrink-0 items-center gap-2 px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:gap-3 sm:px-4 sm:pb-3 sm:pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-        <Link to="/messages" className="-ml-1 icon-button md:hidden" aria-label="Back to conversations">
+        <Link to="/messages" className="-ml-1 icon-button md:hidden" aria-label="Back to conversations" data-glass="chevron.left">
           <ArrowLeft size={20} />
         </Link>
-        <Avatar user={conversation.other} showPresence />
-        <Link to={`/${conversation.other.username}`} className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1">
+        <Link
+          to={`/${conversation.other.username}`}
+          className="chat-peer-pill flex min-w-0 max-w-full items-center gap-2.5 rounded-full py-1 pl-1 pr-4"
+          data-glass=""
+          data-glass-shape="capsule"
+          data-glass-title={conversation.other.displayName}
+          data-glass-subtitle={online ? t('activeNow') : lastSeen ? `${t('lastSeen')} ${relativeTime(lastSeen)} ${t('ago')}` : `@${conversation.other.username}`}
+          data-glass-image={conversation.other.avatarUrl ?? undefined}
+        >
+        <Avatar user={conversation.other} showPresence linkable={false} />
+        <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
             <p className="truncate font-extrabold text-slate-950 dark:text-white">{conversation.other.displayName}</p>
             <GameStatus userId={conversation.other.id} status={conversation.other.gameStatus} />
@@ -562,7 +572,9 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
               `@${conversation.other.username}`
             )}
           </p>
+        </div>
         </Link>
+        </div>
 
         {/* Voice / video call this friend */}
         <div className="flex shrink-0 items-center">
@@ -571,6 +583,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
             onClick={() => setSearchOpen((open) => !open)}
             className="icon-button text-brand"
             aria-label="Search conversation"
+            data-glass="magnifyingglass"
             title="Search"
           >
             <Search size={19} />
@@ -579,6 +592,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
             onClick={() => startCall(conversation.other, 'audio')}
             className="icon-button text-brand"
             aria-label="Start voice call"
+            data-glass="phone"
             title="Voice call"
           >
             <Phone size={20} />
@@ -587,6 +601,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
             onClick={() => startCall(conversation.other, 'video')}
             className="icon-button text-brand"
             aria-label="Start video call"
+            data-glass="video"
             title="Video call"
           >
             <Video size={20} />
@@ -1016,7 +1031,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
           className="glass-strong flex min-w-0 shrink-0 items-end gap-1 border-x-0 border-b-0 px-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 sm:gap-1.5 sm:px-3 sm:pt-3"
         >
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => pickImage(e.target.files?.[0])} />
-          <button type="button" onClick={() => fileRef.current?.click()} className="icon-button shrink-0 text-brand" aria-label="Attach image">
+          <button type="button" onClick={() => fileRef.current?.click()} className="icon-button shrink-0 text-brand" aria-label="Attach image" data-glass="photo">
             <ImagePlus size={20} />
           </button>
           <button
@@ -1029,7 +1044,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
             <Gamepad2 size={20} />
           </button>
           <div className="relative shrink-0">
-            <button type="button" onClick={() => setEmojiOpen((o) => !o)} className="icon-button text-brand" aria-label="Add emoji">
+            <button type="button" onClick={() => setEmojiOpen((o) => !o)} className="icon-button text-brand" aria-label="Add emoji" data-glass="face.smiling">
               <Smile size={20} />
             </button>
             {emojiOpen && <EmojiPicker onPick={(emoji) => setText((t) => t + emoji)} onClose={() => setEmojiOpen(false)} />}
@@ -1056,6 +1071,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
             onClick={() => startRecording('video')}
             className="icon-button shrink-0 text-brand"
             aria-label="Record video circle"
+            data-glass="record.circle"
             title="Video message"
           >
             <CircleDot size={20} />
@@ -1066,6 +1082,8 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
               disabled={isSending}
               className="btn-primary h-11 w-11 shrink-0 rounded-full p-0"
               aria-label="Send message"
+              data-glass="arrow.up"
+              data-glass-tint="brand"
             >
               <Send size={18} />
             </button>
@@ -1075,6 +1093,8 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
               onClick={() => startRecording('audio')}
               className="btn-primary h-11 w-11 shrink-0 rounded-full p-0"
               aria-label="Record voice message"
+              data-glass="mic.fill"
+              data-glass-tint="brand"
               title="Voice message"
             >
               <Mic size={18} />

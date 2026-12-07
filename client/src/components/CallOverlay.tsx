@@ -17,12 +17,15 @@ function ControlButton({
   label,
   caption,
   tone = 'default',
+  glass,
   children,
 }: {
   onClick: () => void;
   label: string;
   caption?: string;
   tone?: 'default' | 'toggled' | 'danger' | 'accept';
+  /** SF Symbol for the native iOS glass button. */
+  glass?: string;
   children: ReactNode;
 }) {
   const look = {
@@ -39,6 +42,9 @@ function ControlButton({
         onClick={onClick}
         aria-label={label}
         title={label}
+        data-glass={glass}
+        data-glass-tint={tone === 'default' ? 'dark' : tone}
+        data-glass-size={tone === 'danger' || tone === 'accept' ? 24 : 20}
         className={`flex ${size} items-center justify-center rounded-full transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-90 ${look}`}
       >
         {children}
@@ -564,24 +570,25 @@ export function CallOverlay() {
       >
         {status === 'ended' || leaving ? null : status === 'incoming' ? (
           <div className="flex animate-float-up items-start gap-14">
-            <ControlButton onClick={reject} label={t('callDecline')} caption={t('callDecline')} tone="danger">
+            <ControlButton onClick={reject} label={t('callDecline')} caption={t('callDecline')} tone="danger" glass="phone.down.fill">
               <PhoneOff size={26} />
             </ControlButton>
             <div className="relative">
               <span className="absolute left-1/2 top-0 h-16 w-16 -translate-x-1/2 animate-call-ripple rounded-full bg-emerald-500/40" />
-              <ControlButton onClick={() => void accept()} label={t('callAccept')} caption={t('callAccept')} tone="accept">
+              <ControlButton onClick={() => void accept()} label={t('callAccept')} caption={t('callAccept')} tone="accept" glass={callType === 'video' ? 'video.fill' : 'phone.fill'}>
                 {callType === 'video' ? <Video size={26} /> : <Phone size={26} className="animate-call-wiggle" />}
               </ControlButton>
             </div>
           </div>
         ) : (
           <>
-            <div className="flex animate-float-up items-start gap-2 rounded-[2rem] bg-black/35 px-3 pb-3 pt-3 ring-1 ring-white/10 backdrop-blur-xl sm:gap-3 sm:px-5">
+            <div className="call-controls flex animate-float-up items-start gap-2 rounded-[2rem] bg-black/35 px-3 pb-3 pt-3 ring-1 ring-white/10 backdrop-blur-xl sm:gap-3 sm:px-5">
               <ControlButton
                 onClick={toggleMic}
                 label={micEnabled ? t('callMute') : t('callUnmute')}
                 caption={micEnabled ? t('callMicrophone') : t('callPeerMuted')}
                 tone={micEnabled ? 'default' : 'toggled'}
+                glass={micEnabled ? 'mic.fill' : 'mic.slash.fill'}
               >
                 {micEnabled ? <Mic size={22} /> : <MicOff size={22} />}
               </ControlButton>
@@ -592,6 +599,7 @@ export function CallOverlay() {
                   label={camEnabled && !screenSharing ? t('callCameraOff') : t('callCameraOn')}
                   caption={t('callCamera')}
                   tone={camEnabled && !screenSharing ? 'default' : 'toggled'}
+                  glass={camEnabled && !screenSharing ? 'video.fill' : 'video.slash.fill'}
                 >
                   {camEnabled && !screenSharing ? <Video size={22} /> : <VideoOff size={22} />}
                 </ControlButton>
@@ -603,12 +611,13 @@ export function CallOverlay() {
                   label={screenSharing ? t('callStopShare') : t('callShareScreen')}
                   caption={screenSharing ? t('callStopShare') : t('callShareScreen')}
                   tone={screenSharing ? 'toggled' : 'default'}
+                  glass={screenSharing ? 'rectangle.on.rectangle.slash' : 'rectangle.on.rectangle'}
                 >
                   {screenSharing ? <ScreenShareOff size={22} /> : <ScreenShare size={22} />}
                 </ControlButton>
               )}
 
-              <ControlButton onClick={hangup} label={t('callEnd')} caption={t('callEnd')} tone="danger">
+              <ControlButton onClick={hangup} label={t('callEnd')} caption={t('callEnd')} tone="danger" glass="phone.down.fill">
                 <PhoneOff size={26} />
               </ControlButton>
             </div>
