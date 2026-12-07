@@ -39,6 +39,26 @@ async function usernameTaken(username: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/**
+ * Finds the user id for a login identifier (email or username), ignoring case:
+ * phone keyboards capitalise the first letter ("Anna" for "anna") and older
+ * accounts may have mixed-case emails. An exact username match wins if two
+ * legacy accounts differ only by case.
+ */
+async function findUserIdByIdentifier(identifier: string): Promise<string | null> {
+  const value = identifier.trim();
+  if (!value) return null;
+  const exact = await prisma.user.findFirst({
+    where: { OR: [{ username: value }, { email: value.toLowerCase() }] },
+    select: { id: true },
+  });
+  if (exact) return exact.id;
+  const lower = value.toLowerCase();
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "User" WHERE LOWER("username") = ${lower} OR LOWER("email") = ${lower} LIMIT 1`;
+  return rows[0]?.id ?? null;
+}
+
 function refreshExpiry(): Date {
   return new Date(Date.now() + env.jwt.refreshTtlDays * 24 * 60 * 60 * 1000);
 }
@@ -126,14 +146,13 @@ export async function register({ email, username, displayName, password }: Regis
 }
 
 export async function login(identifier: string, password: string, meta?: SessionMeta) {
-  const value = identifier.trim();
+  const value = identifier.trim().toLowerCase();
   const ip = meta?.ip ?? null;
   // Brute-force guard (per identifier + IP) on top of the IP rate limiter.
   assertLoginAllowed(value, ip);
 
-  const user = await prisma.user.findFirst({
-    where: { OR: [{ email: value.toLowerCase() }, { username: value }] },
-  });
+  const userId = await findUserIdByIdentifier(value);
+  const user = userId ? await prisma.user.findUnique({ where: { id: userId } }) : null;
   if (!user || !user.passwordHash) {
     // Burn the same CPU time as a real check so timing doesn't reveal accounts.
     await verifyPassword(password, await dummyHash).catch(() => false);
@@ -445,11 +464,10 @@ function resetCodeHash(userId: string, code: string) {
 // Sends a short-lived code while returning the same response for unknown
 // accounts so this endpoint cannot be used to discover registered users.
 export async function requestPasswordReset(identifier: string) {
-  const value = identifier.trim();
-  const user = await prisma.user.findFirst({
-    where: { OR: [{ email: value.toLowerCase() }, { username: value }] },
-    select: { id: true, email: true, passwordHash: true },
-  });
+  const userId = await findUserIdByIdentifier(identifier);
+  const user = userId
+    ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, passwordHash: true } })
+    : null;
   if (user) {
     resetRequestGuard.assertAllowed(user.id);
     resetRequestGuard.hit(user.id);
@@ -486,11 +504,8 @@ export async function requestPasswordReset(identifier: string) {
 }
 
 export async function resetPassword(identifier: string, code: string, newPassword: string) {
-  const value = identifier.trim();
-  const user = await prisma.user.findFirst({
-    where: { OR: [{ email: value.toLowerCase() }, { username: value }] },
-    select: { id: true },
-  });
+  const userId = await findUserIdByIdentifier(identifier);
+  const user = userId ? { id: userId } : null;
   if (!user) throw ApiError.badRequest('Invalid or expired reset code');
 
   resetGuessGuard.assertAllowed(user.id);

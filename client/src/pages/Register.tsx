@@ -74,8 +74,14 @@ export function Register() {
 
           <form onSubmit={submit} className="space-y-3">
             <input className="input" placeholder="Name" value={form.displayName} onChange={update('displayName')} autoComplete="name" />
-            <input className="input" placeholder="Username" value={form.username} onChange={update('username')} autoComplete="username" />
-            <input className="input" type="email" placeholder="Email" value={form.email} onChange={update('email')} autoComplete="email" />
+            <input className="input" placeholder="Username" value={form.username} onChange={update('username')} autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false} />
+            <input className="input" type="email" placeholder="Email" value={form.email} onChange={update('email')} autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false} />
             <input
               className="input"
               type="password"

@@ -45,6 +45,9 @@ export function ForgotPassword() {
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
             autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
             required
           />
           {error && (
