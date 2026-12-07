@@ -956,3 +956,17 @@ html.native .post-card p {
     transition: none !important;
   }
 }
+
+/* Plain (non-iPhone) tab bar: no lens magnification. */
+.tabbar:not(.is-liquid) .tabbar-item.is-active .tabbar-icon {
+  transform: none;
+}
+
+/* iPhone app: the real system tab bar is drawn natively over the page. */
+html.native-tabbar .mobile-content-pad {
+  padding-bottom: calc(var(--native-tabbar-h, 90px) + 1rem) !important;
+}
+
+html.native-tabbar .mobile-fab {
+  bottom: calc(var(--native-tabbar-h, 90px) + 0.75rem) !important;
+}

@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileEnhancements } from './MobileEnhancements';
 import { CallOverlay } from './CallOverlay';
 import { TabBar } from './TabBar';
+import { NativeTabBar, hasNativeTabBar, setNativeTabBarSpace } from '../lib/nativeTabBar';
+import { isIOS } from '../lib/platform';
 import { haptic } from '../lib/haptics';
 import {
   Home,
@@ -65,6 +67,60 @@ export function Layout() {
     if (window.scrollY > 4) window.scrollTo({ top: 0, behavior: 'smooth' });
     else void queryClient.refetchQueries({ type: 'active' });
   }
+  // ── Real iOS tab bar (iPhone app) ──────────────────────────────────────
+  const nativeTabs = hasNativeTabBar();
+  const nativeItems = [
+    { id: '/home', title: t('navHome'), icon: 'house' },
+    { id: '/notifications', title: t('navAlerts'), icon: 'bell' },
+    { id: '/messages', title: t('navMessages'), icon: 'bubble.left.and.bubble.right' },
+    { id: 'more', title: t('navMore'), icon: 'person.crop.circle' },
+    { id: '/explore', title: t('navExplore'), icon: 'magnifyingglass', search: true },
+  ];
+  const nativeActive =
+    nativeItems.find((i) => i.id.startsWith('/') && (location.pathname === i.id || location.pathname.startsWith(`${i.id}/`)))?.id ?? null;
+  const nativeSignature = nativeItems.map((i) => i.id + i.title).join('|');
+  const nativeState = useRef({ active: nativeActive, pathname: location.pathname });
+  nativeState.current = { active: nativeActive, pathname: location.pathname };
+
+  useEffect(() => {
+    if (!nativeTabs) return;
+    let handle: { remove: () => Promise<void> } | undefined;
+    void NativeTabBar.configure({ items: nativeItems, selected: nativeState.current.active })
+      .then(({ height }) => setNativeTabBarSpace(height))
+      .catch(() => undefined);
+    void NativeTabBar.addListener('select', ({ id, reselect }) => {
+      if (id === 'more') {
+        setMobileMenu(true);
+        // "More" opens a sheet, it is not a page: keep the current tab selected.
+        void NativeTabBar.select({ id: nativeState.current.active });
+        return;
+      }
+      if (reselect || nativeState.current.pathname === id) {
+        if (window.scrollY > 4) window.scrollTo({ top: 0, behavior: 'smooth' });
+        else void queryClient.refetchQueries({ type: 'active' });
+        return;
+      }
+      navigate(id);
+    }).then((h) => (handle = h));
+    return () => void handle?.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nativeTabs, nativeSignature]);
+
+  useEffect(() => {
+    if (nativeTabs) void NativeTabBar.select({ id: nativeActive });
+  }, [nativeTabs, nativeActive]);
+
+  useEffect(() => {
+    if (nativeTabs) void NativeTabBar.setBadges({ badges: { '/notifications': notifUnread, '/messages': dmUnread } });
+  }, [nativeTabs, notifUnread, dmUnread]);
+
+  useEffect(() => {
+    if (!nativeTabs) return;
+    void NativeTabBar.setHidden({ hidden: isChatRoute })
+      .then(({ height }) => height && setNativeTabBarSpace(height))
+      .catch(() => undefined);
+  }, [nativeTabs, isChatRoute]);
+
   const showMobileComposer = !isChatRoute && location.pathname !== '/home' && !isMessagesRoute;
 
   useEffect(() => {
@@ -233,9 +289,10 @@ export function Layout() {
 
       <RightSidebar />
 
-      {!isChatRoute && (
+      {!isChatRoute && !nativeTabs && (
         <nav className="mobile-nav fixed inset-x-0 bottom-0 z-40 lg:hidden" aria-label="Main">
           <TabBar
+            liquid={isIOS()}
             items={mobileItems.map((item) => ({
               ...item,
               label: item.to === '/notifications' ? t('navAlerts') : item.label,

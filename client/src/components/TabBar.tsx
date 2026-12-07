@@ -12,6 +12,8 @@ export interface TabItem {
 
 interface Props {
   items: TabItem[];
+  /** iPhone: draggable liquid lens. Elsewhere: a plain sliding pill. */
+  liquid?: boolean;
   /** Round button on the right (opens the account menu). */
   side: React.ReactNode;
   sideLabel: string;
@@ -29,7 +31,7 @@ function activeIndexFor(pathname: string, items: TabItem[]) {
  * "lens" that glides between tabs. The lens can be dragged with a finger —
  * it swells while held and snaps to the tab under it on release.
  */
-export function TabBar({ items, side, sideLabel, onSide, onReselect }: Props) {
+export function TabBar({ items, liquid = false, side, sideLabel, onSide, onReselect }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
   const barRef = useRef<HTMLDivElement>(null);
@@ -109,11 +111,11 @@ export function TabBar({ items, side, sideLabel, onSide, onReselect }: Props) {
     <div className="tabbar-wrap">
       <div
         ref={barRef}
-        className={`tabbar ${dragX !== null ? 'is-dragging' : ''}`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        className={`tabbar ${liquid ? 'is-liquid' : ''} ${dragX !== null ? 'is-dragging' : ''}`}
+        onPointerDown={liquid ? onPointerDown : undefined}
+        onPointerMove={liquid ? onPointerMove : undefined}
+        onPointerUp={liquid ? endDrag : undefined}
+        onPointerCancel={liquid ? endDrag : undefined}
         role="tablist"
       >
         {lensVisible && cell > 0 && (

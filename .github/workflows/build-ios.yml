@@ -52,6 +52,14 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
 
+      - name: Select newest Xcode (Liquid Glass needs the iOS 26+ SDK)
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -n 1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          MAJOR=$(xcodebuild -version | head -n1 | awk '{print $2}' | cut -d. -f1)
+          echo "Using $(xcodebuild -version | head -n1)"
+          if [ "${MAJOR:-0}" -lt 26 ]; then echo "::warning::Xcode $MAJOR < 26: the native tab bar builds, but without Liquid Glass"; fi
+
       - name: Show toolchain
         run: |
           xcodebuild -version
@@ -69,6 +77,11 @@ jobs:
 
       - name: Add iOS platform
         run: npx cap add ios
+
+      - name: Native iOS tab bar (Swift sources + storyboard)
+        run: |
+          ruby -e "require 'xcodeproj'" 2>/dev/null || sudo gem install xcodeproj --no-document
+          ruby ios-resources/native/add_native_files.rb
 
       - name: App icon
         run: |
