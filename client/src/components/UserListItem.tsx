@@ -12,7 +12,7 @@ export function UserListItem({ user }: { user: UserSummary }) {
       to={`/${user.username}`}
       className="flex items-start gap-3 px-4 py-3 transition duration-200 hover:bg-violet-50 dark:hover:bg-white/[0.04]"
     >
-      <Avatar user={user} />
+      <Avatar user={user} linkable={false} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">

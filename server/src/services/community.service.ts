@@ -71,6 +71,10 @@ export async function createCommunity(
 
 export async function listCommunities(viewerId?: string, cursor?: string, limit = PAGE) {
   const items = await prisma.community.findMany({
+    // Private (invite-only) communities are only listed for their members.
+    where: viewerId
+      ? { OR: [{ isPrivate: false }, { members: { some: { userId: viewerId } } }] }
+      : { isPrivate: false },
     orderBy: [{ members: { _count: 'desc' } }, { id: 'desc' }],
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),

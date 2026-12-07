@@ -163,7 +163,7 @@ export function CommunityDetail() {
       await queryClient.invalidateQueries({ queryKey: ['community', slug] });
       await queryClient.invalidateQueries({ queryKey: ['communities'] });
     } catch (err) {
-      setError(errorMessage(err, 'Could not update membership'));
+      setError(errorMessage(err, t('commMembershipFail')));
     }
   }
 
@@ -184,7 +184,7 @@ export function CommunityDetail() {
       );
     } catch (err) {
       setText(content);
-      setError(errorMessage(err, 'Could not send message'));
+      setError(errorMessage(err, t('commSendFail')));
     } finally {
       setSending(false);
     }
@@ -206,7 +206,7 @@ export function CommunityDetail() {
     <div className="min-w-0">
       <PageHeader
         title={community.name}
-        subtitle={`${community.memberCount} members${community.isPrivate ? ' - private' : ''}`}
+        subtitle={`${community.memberCount} ${t('commMembersCount')}${community.isPrivate ? ` · ${t('commPrivateTag')}` : ''}`}
         back
         right={
           <div className="flex items-center gap-2">
@@ -217,7 +217,7 @@ export function CommunityDetail() {
             )}
             {community.role !== 'OWNER' && (community.isMember || !community.isPrivate || inviteToken) && (
               <button type="button" onClick={joinOrLeave} className={community.isMember ? 'btn-outline px-3 text-sm' : 'btn-primary px-3 text-sm'}>
-                {community.isMember ? 'Leave' : inviteToken && community.isPrivate ? t('communityAcceptInvite') : 'Join'}
+                {community.isMember ? t('commLeave') : inviteToken && community.isPrivate ? t('communityAcceptInvite') : t('commJoin')}
               </button>
             )}
           </div>
@@ -225,10 +225,10 @@ export function CommunityDetail() {
       >
         <div className="grid grid-cols-3 border-t border-slate-200/60 dark:border-white/[0.06]">
           {([
-            ['chat', MessageCircle, 'Chat'],
-            ['feed', Gamepad2, 'Feed'],
-            ['members', Users, 'Members'],
-          ] as const).map(([value, Icon, label]) => (
+            ['chat', MessageCircle, t('commChat')],
+            ['feed', Gamepad2, t('commFeed')],
+            ['members', Users, t('commMembers')],
+          ] as [Tab, typeof Users, string][]).map(([value, Icon, label]) => (
             <button
               key={value}
               type="button"
@@ -272,7 +272,7 @@ export function CommunityDetail() {
                 </button>
               )}
               {messages.length === 0 && (
-                <p className="py-10 text-center text-sm text-slate-500">Start the squad conversation.</p>
+                <p className="py-10 text-center text-sm text-slate-500">{t('commChatEmpty')}</p>
               )}
               {messages.map((message) => (
                 <div key={message.id} className="group flex gap-2.5 py-2">
@@ -286,7 +286,7 @@ export function CommunityDetail() {
                   </div>
                 </div>
               ))}
-              {typing && <p className="py-1 text-sm text-slate-500">Someone is typing...</p>}
+              {typing && <p className="py-1 text-sm text-slate-500">{t('commTyping')}</p>}
               <div ref={bottomRef} />
             </div>
             <form onSubmit={sendMessage} className="glass-strong sticky bottom-[calc(env(safe-area-inset-bottom)+4.2rem)] flex min-w-0 items-end gap-2 border-x-0 px-2 pb-2 pt-2 sm:px-3 sm:pb-3 lg:bottom-0">
@@ -304,10 +304,10 @@ export function CommunityDetail() {
                 }}
                 rows={1}
                 maxLength={2000}
-                placeholder={`Message #${community.slug}`}
+                placeholder={`${t('commMsgPh')} #${community.slug}`}
                 className="input max-h-32 min-w-0 flex-1 resize-none rounded-2xl px-3"
               />
-              <button type="submit" disabled={!text.trim() || sending} className="btn-primary h-11 w-11 shrink-0 p-0" aria-label="Send message">
+              <button type="submit" disabled={!text.trim() || sending} className="btn-primary h-11 w-11 shrink-0 p-0" aria-label={t('commSend')}>
                 <Send size={18} />
               </button>
             </form>
@@ -330,9 +330,9 @@ export function CommunityDetail() {
             ) : (
               <>
                 <Lock size={30} className="mb-3 text-brand" />
-                <h2 className="text-xl font-extrabold">Join to open squad chat</h2>
-                <p className="mt-2 text-sm text-slate-500">Members can chat in realtime and coordinate game sessions.</p>
-                <button type="button" onClick={joinOrLeave} className="btn-primary mt-5">Join server</button>
+                <h2 className="text-xl font-extrabold">{t('commJoinTitle')}</h2>
+                <p className="mt-2 text-sm text-slate-500">{t('commJoinHint')}</p>
+                <button type="button" onClick={joinOrLeave} className="btn-primary mt-5">{t('commJoin')}</button>
               </>
             )}
           </div>
@@ -355,7 +355,7 @@ export function CommunityDetail() {
               );
               return { items: data.items, next: data.nextCursor };
             }}
-            emptyText="No squad posts yet."
+            emptyText={t('commFeedEmpty')}
           />
         </div>
       )}

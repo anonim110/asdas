@@ -283,7 +283,7 @@ export async function loginWithGoogle(code: string, meta?: SessionMeta) {
 async function revokeFamily(sessionId: string) {
   await prisma.refreshToken.updateMany({
     where: { sessionId, revokedAt: null },
-    data: { revokedAt: new Date() },
+    data: { revokedAt: new Date(), expiresAt: new Date() }, // explicit revoke: no reuse grace
   });
 }
 
@@ -398,7 +398,7 @@ export async function revokeSession(userId: string, sessionId: string) {
       revokedAt: null,
       OR: [{ sessionId }, { id: sessionId, sessionId: null }],
     },
-    data: { revokedAt: new Date() },
+    data: { revokedAt: new Date(), expiresAt: new Date() }, // explicit revoke: no reuse grace
   });
   return result.count > 0;
 }
@@ -419,7 +419,7 @@ export async function revokeOtherSessions(userId: string, currentRefreshToken?: 
           }
         : {}),
     },
-    data: { revokedAt: new Date() },
+    data: { revokedAt: new Date(), expiresAt: new Date() }, // explicit revoke: no reuse grace
   });
 }
 
@@ -428,7 +428,7 @@ export async function logout(refreshToken?: string) {
   // Soft-revoke so a later replay of this token still trips reuse detection.
   await prisma.refreshToken.updateMany({
     where: { tokenHash: hashToken(refreshToken), revokedAt: null },
-    data: { revokedAt: new Date() },
+    data: { revokedAt: new Date(), expiresAt: new Date() }, // explicit revoke: no reuse grace
   });
 }
 

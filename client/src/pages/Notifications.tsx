@@ -118,7 +118,7 @@ export function Notifications() {
               >
                 <Icon className={`mt-1 shrink-0 ${color}`} size={22} />
                 <div className="min-w-0">
-                  <Avatar user={n.actor} size="sm" />
+                  <Avatar user={n.actor} size="sm" linkable={false} />
                   <p className="mt-1">
                     <UserName user={n.actor} compact />{' '}
                     <span className="text-gray-500">@{n.actor.username}</span> {t(VERB[n.type])}

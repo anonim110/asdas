@@ -7,6 +7,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Modal } from '../components/Modal';
 import { Spinner } from '../components/Spinner';
 import type { Community } from '../types';
+import { useT } from '../lib/i18n';
 
 type View = 'mine' | 'discover';
 
@@ -22,6 +23,7 @@ function CommunityAvatar({ community }: { community: Community }) {
 }
 
 export function Communities() {
+  const t = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [view, setView] = useState<View>('mine');
@@ -55,7 +57,7 @@ export function Communities() {
       setForm({ name: '', description: '', isPrivate: false });
       navigate(`/communities/${data.community.slug}`);
     } catch (err) {
-      setError(errorMessage(err, 'Could not create server'));
+      setError(errorMessage(err, t('commCreateFail')));
     } finally {
       setBusy(false);
     }
@@ -64,10 +66,10 @@ export function Communities() {
   return (
     <div className="min-w-0">
       <PageHeader
-        title="Gaming servers"
-        subtitle="Squads, communities and live chat"
+        title={t('commTitle')}
+        subtitle={t('commSubtitle')}
         right={
-          <button type="button" onClick={() => setCreateOpen(true)} className="icon-button text-brand" aria-label="Create server">
+          <button type="button" onClick={() => setCreateOpen(true)} className="icon-button text-brand" aria-label={t('commCreate')}>
             <Plus size={22} />
           </button>
         }
@@ -80,7 +82,7 @@ export function Communities() {
               view === 'mine' ? 'border-brand text-brand' : 'border-transparent text-slate-500'
             }`}
           >
-            My servers
+            {t('commMine')}
           </button>
           <button
             type="button"
@@ -89,7 +91,7 @@ export function Communities() {
               view === 'discover' ? 'border-brand text-brand' : 'border-transparent text-slate-500'
             }`}
           >
-            Discover
+            {t('commDiscover')}
           </button>
         </div>
       </PageHeader>
@@ -102,15 +104,15 @@ export function Communities() {
             {view === 'mine' ? <Gamepad2 size={30} /> : <Compass size={30} />}
           </span>
           <h2 className="text-xl font-extrabold">
-            {view === 'mine' ? 'Find your squad' : 'No servers yet'}
+            {view === 'mine' ? t('commEmptyMineTitle') : t('commEmptyDiscoverTitle')}
           </h2>
           <p className="mt-2 max-w-sm text-sm text-slate-500 dark:text-slate-400">
             {view === 'mine'
-              ? 'Join a gaming server or create one for your friends, clan or favourite game.'
-              : 'Create the first gaming server and invite your friends.'}
+              ? t('commEmptyMine')
+              : t('commEmptyDiscover')}
           </p>
           <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary mt-5">
-            <Plus size={18} /> Create server
+            <Plus size={18} /> {t('commCreate')}
           </button>
         </div>
       ) : (
@@ -129,12 +131,12 @@ export function Communities() {
                   {community.isPrivate && <Lock size={14} className="shrink-0 text-slate-400" />}
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">
-                  {community.description || 'A place for the squad to talk, post and play.'}
+                  {community.description || t('commDefaultDesc')}
                 </p>
                 <p className="mt-2 flex items-center gap-3 text-xs font-semibold text-slate-500">
                   <span className="flex items-center gap-1"><Users size={13} /> {community.memberCount}</span>
-                  <span>{community.postCount} posts</span>
-                  {community.isMember && <span className="text-green-600 dark:text-green-400">Joined</span>}
+                  <span>{community.postCount} {t('commPosts')}</span>
+                  {community.isMember && <span className="text-green-600 dark:text-green-400">{t('commJoined')}</span>}
                 </p>
               </div>
             </button>
@@ -142,33 +144,33 @@ export function Communities() {
         </div>
       )}
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create gaming server">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title={t('commCreate')}>
         <form onSubmit={createCommunity} className="space-y-4 pt-2">
           <label className="block">
-            <span className="mb-1 block text-sm font-bold">Server name</span>
+            <span className="mb-1 block text-sm font-bold">{t('commName')}</span>
             <input
               className="input"
               value={form.name}
               onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
               maxLength={50}
-              placeholder="Night Raid Squad"
+              placeholder={t('commNamePh')}
               autoFocus
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-bold">What do you play?</span>
+            <span className="mb-1 block text-sm font-bold">{t('commAbout')}</span>
             <textarea
               className="input min-h-24 resize-none"
               value={form.description}
               onChange={(e) => setForm((current) => ({ ...current, description: e.target.value }))}
               maxLength={280}
-              placeholder="Games, region, play style and when your squad is online."
+              placeholder={t('commAboutPh')}
             />
           </label>
           <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200/70 px-3 dark:border-white/10">
             <span>
-              <span className="block font-bold">Private server</span>
-              <span className="text-sm text-slate-500">Only members can see its feed and chat.</span>
+              <span className="block font-bold">{t('commPrivate')}</span>
+              <span className="text-sm text-slate-500">{t('commPrivateHint')}</span>
             </span>
             <input
               type="checkbox"
@@ -183,7 +185,7 @@ export function Communities() {
             className="btn-primary w-full"
             disabled={busy || form.name.trim().length < 3}
           >
-            {busy ? 'Creating...' : 'Create server'}
+            {busy ? t('commCreating') : t('commCreate')}
           </button>
         </form>
       </Modal>

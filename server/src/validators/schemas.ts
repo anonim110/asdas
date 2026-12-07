@@ -128,7 +128,8 @@ export const createCommunitySchema = z.object({
     .regex(/^[a-zA-Z0-9-]+$/, 'Only letters, numbers and hyphens are allowed')
     .optional(),
   description: z.preprocess(emptyToNull, z.string().max(280).nullable().optional()),
-  isPrivate: z.coerce.boolean().optional(),
+  // z.coerce.boolean() would turn the string "false" (multipart forms) into true.
+  isPrivate: z.preprocess((v) => (typeof v === 'string' ? ['true', '1', 'on'].includes(v.toLowerCase()) : v), z.boolean().optional()),
 });
 
 export const communityMessageSchema = z.object({
